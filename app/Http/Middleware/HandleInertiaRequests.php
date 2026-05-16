@@ -32,10 +32,27 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'auth' => [
-                'user' => $request->user() ? array_merge($request->user()->toArray(), [
-                    'roles' => $request->user()->getRoleNames(),
+                'user' => $request->user() ? [
+                    'id'          => $request->user()->id,
+                    'name'        => $request->user()->name,
+                    'email'       => $request->user()->email,
+                    'avatar'      => $request->user()->avatar_url ?? null,
+                    'role'        => $request->user()->roles->first()?->name,
+                    'roles'       => $request->user()->getRoleNames(),
                     'permissions' => $request->user()->getAllPermissions()->pluck('name'),
-                ]) : null,
+                    'team'        => [
+                        'id'   => $request->user()->team_id ?? null,
+                        'name' => $request->user()->team?->name ?? null,
+                    ],
+                ] : null,
+            ],
+            'flash' => [
+                'success' => $request->session()->get('success'),
+                'error'   => $request->session()->get('error'),
+            ],
+            'notifications' => [
+                'unread_count' => 0,
+                'latest' => [],
             ],
         ];
     }

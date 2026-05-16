@@ -1,6 +1,8 @@
 <script setup>
 import { ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
+import { useToast } from '@/Composables/useToast.js';
+import AvatarInitials from '@/Components/AvatarInitials.vue';
 import { 
   HomeIcon, 
   UsersIcon, 
@@ -31,6 +33,8 @@ const navigation = [
   { name: 'Pipelines', href: route('app.pipelines.index'), icon: ChartBarIcon, show: hasPermission('settings.access') },
   { name: 'Settings', href: route('app.teams.index'), icon: Cog6ToothIcon, show: hasPermission('settings.access') },
 ];
+
+const { visible: toastVisible, message: toastMessage, type: toastType, dismiss: dismissToast } = useToast();
 </script>
 
 <template>
@@ -56,12 +60,11 @@ const navigation = [
       </div>
       <div class="p-4 border-t border-gray-700">
         <div class="flex items-center">
-          <div>
-            <img class="inline-block h-9 w-9 rounded-full" src="https://ui-avatars.com/api/?name=User&background=FF7A59&color=fff" alt="" />
-          </div>
+          <AvatarInitials :name="$page.props.auth.user.name" size="sm" />
           <div class="ml-3">
             <p class="text-sm font-medium text-white">{{ $page.props.auth.user.name }}</p>
-            <Link :href="route('logout')" method="post" as="button" class="text-xs font-medium text-gray-300 group-hover:text-gray-200">Logout</Link>
+            <p class="text-xs text-gray-400 capitalize">{{ $page.props.auth.user.role }}</p>
+            <Link :href="route('logout')" method="post" as="button" class="text-xs font-medium text-gray-300 hover:text-gray-200">Logout</Link>
           </div>
         </div>
       </div>
@@ -90,9 +93,10 @@ const navigation = [
             </form>
           </div>
           <div class="ml-4 flex items-center md:ml-6">
-            <button type="button" class="bg-white p-1 rounded-full text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">
+            <button type="button" class="relative bg-white p-1 rounded-full text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">
               <span class="sr-only">View notifications</span>
               <BellIcon class="h-6 w-6" aria-hidden="true" />
+              <span v-if="$page.props.notifications?.unread_count" class="absolute -top-1 -right-1 inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-bold text-white bg-red-500 rounded-full">{{ $page.props.notifications.unread_count }}</span>
             </button>
           </div>
         </div>
@@ -108,5 +112,27 @@ const navigation = [
         </div>
       </main>
     </div>
+
+    <!-- Toast -->
+    <Transition
+      enter-active-class="transform ease-out duration-300 transition"
+      enter-from-class="translate-y-2 opacity-0 sm:translate-y-0 sm:translate-x-2"
+      enter-to-class="translate-y-0 opacity-100 sm:translate-x-0"
+      leave-active-class="transition ease-in duration-200"
+      leave-from-class="opacity-100"
+      leave-to-class="opacity-0"
+    >
+      <div v-if="toastVisible" class="fixed bottom-4 right-4 z-50 max-w-sm w-full">
+        <div :class="[toastType === 'success' ? 'bg-green-50 border-green-400 text-green-800' : 'bg-red-50 border-red-400 text-red-800', 'rounded-lg border p-4 shadow-lg']">
+          <div class="flex items-center justify-between">
+            <p class="text-sm font-medium">{{ toastMessage }}</p>
+            <button @click="dismissToast" class="ml-3 inline-flex rounded-md p-1.5 focus:outline-none">
+              <span class="sr-only">Dismiss</span>
+              <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </Transition>
   </div>
 </template>

@@ -2,30 +2,103 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
-use Inertia\Inertia;
 use App\Models\Contact;
 use App\Models\Deal;
 use App\Models\Activity;
+use App\Models\PipelineStage;
+use Carbon\Carbon;
+use Illuminate\Support\Facades\DB;
+use Inertia\Inertia;
 
 class DashboardController extends Controller
 {
     public function index()
     {
-        // Dummy data for scaffolding UI
+        $now = Carbon::now();
+        $startOfMonth = $now->copy()->startOfMonth();
+        $thirtyDaysAgo = $now->copy()->subDays(30);
+        $sixtyDaysAgo = $now->copy()->subDays(60);
+
+        // Contact stats
+        $totalContacts = Contact::count();
+        $contactsLast30 = Contact::where('created_at', '>=', $thirtyDaysAgo)->count();
+        $contactsPrev30 = Contact::whereBetween('created_at', [$sixtyDaysAgo, $thirtyDaysAgo])->count();
+        $contactsChangePct = $contactsPrev30 > 0
+            ? round((($contactsLast30 - $contactsPrev30) / $contactsPrev30) * 100, 1)
+            : ($contactsLast30 > 0 ? 100 : 0);
+
+        // Deal stats
+        $openDeals = Deal::where('status', 'open')->count();
+        $totalPipelineValue = Deal::where('status', 'open')->sum('amount');
+
+        // Won this month
+        $dealsWonMonth = Deal::where('status', 'won')
+            ->where('updated_at', '>=', $startOfMonth)
+            ->count();
+        $revenueWonMonth = Deal::where('status', 'won')
+            ->where('updated_at', '>=', $startOfMonth)
+            ->sum('amount');
+
+        // Revenue by month (last 6 months)
+        $revenueByMonth = [];
+        for ($i = 5; $i >= 0; $i--) {
+            $month = $now->copy()->subMonths($i);
+            $value = Deal::where('status', 'won')
+                ->whereYear('updated_at', $month->year)
+                ->whereMonth('updated_at', $month->month)
+                ->sum('amount');
+            $revenueByMonth[] = [
+                'month' => $month->format('M Y'),
+                'value' => (float) $value,
+            ];
+        }
+
+        // Deals by stage
+        $dealsByStage = PipelineStage::withCount(['deals' => fn($q) => $q->where('status', 'open')])
+            ->withSum(['deals' => fn($q) => $q->where('status', 'open')], 'amount')
+            ->orderBy('order')
+            ->get()
+            ->map(fn($s) => [
+                'stage' => $s->name,
+                'count' => $s->deals_count,
+                'value' => (float) ($s->deals_sum_amount ?? 0),
+            ]);
+
+        // Recent contacts
+        $recentContacts = Contact::with('company')
+            ->latest()
+            ->limit(5)
+            ->get();
+
+        // Activities due today
+        $activitiesToday = Activity::with(['contact', 'owner'])
+            ->whereDate('due_date', $now->toDateString())
+            ->whereNull('completed_at')
+            ->orderBy('due_date')
+            ->limit(5)
+            ->get();
+
+        // Top deals
+        $topDeals = Deal::with(['contact', 'stage'])
+            ->where('status', 'open')
+            ->orderByDesc('amount')
+            ->limit(5)
+            ->get();
+
         return Inertia::render('Dashboard/Index', [
-            'total_contacts' => ['count' => 1250, 'change' => '+12%'],
-            'total_deals' => ['count' => 45, 'value' => 150000],
-            'deals_won_this_month' => ['count' => 12, 'value' => 45000],
-            'activities_due_today' => Activity::with(['contact', 'deal'])->limit(5)->get(),
-            'deals_by_stage' => [
-                'Lead' => 20, 'Meeting' => 15, 'Proposal' => 7, 'Negotiation' => 3
+            'stats' => [
+                'total_contacts' => $totalContacts,
+                'contacts_change_pct' => $contactsChangePct,
+                'open_deals' => $openDeals,
+                'total_pipeline_value' => (float) $totalPipelineValue,
+                'deals_won_month' => $dealsWonMonth,
+                'revenue_won_month' => (float) $revenueWonMonth,
             ],
-            'revenue_by_month' => [
-                'Jan' => 10000, 'Feb' => 15000, 'Mar' => 22000, 'Apr' => 18000, 'May' => 30000, 'Jun' => 45000
-            ],
-            'recent_contacts' => Contact::latest()->limit(5)->get(),
-            'top_deals' => Deal::where('status', 'open')->orderByDesc('amount')->limit(5)->get(),
+            'revenue_by_month' => $revenueByMonth,
+            'deals_by_stage' => $dealsByStage,
+            'recent_contacts' => $recentContacts,
+            'activities_today' => $activitiesToday,
+            'top_deals' => $topDeals,
         ]);
     }
 }

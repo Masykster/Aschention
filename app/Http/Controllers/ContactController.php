@@ -2,8 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\StoreContactRequest;
+use App\Http\Requests\UpdateContactRequest;
+use App\Http\Resources\ContactResource;
 use App\Models\Contact;
 use App\Models\Company;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 
@@ -29,6 +33,7 @@ class ContactController extends Controller
         return Inertia::render('Contacts/Index', [
             'contacts' => $contacts,
             'filters' => $request->only(['search', 'stage', 'owner_id']),
+            'owners' => User::select('id', 'name')->get(),
         ]);
     }
 
@@ -41,27 +46,9 @@ class ContactController extends Controller
         ]);
     }
 
-    public function store(Request $request)
+    public function store(StoreContactRequest $request)
     {
-        $this->authorize('create', Contact::class);
-
-        $data = $request->validate([
-            'first_name'      => 'required|string|max:255',
-            'last_name'       => 'nullable|string|max:255',
-            'email'           => 'nullable|email|max:255',
-            'phone'           => 'nullable|string|max:50',
-            'mobile'          => 'nullable|string|max:50',
-            'job_title'       => 'nullable|string|max:255',
-            'company_id'      => 'nullable|exists:companies,id',
-            'lifecycle_stage' => 'nullable|string',
-            'source'          => 'nullable|string|max:255',
-            'country'         => 'nullable|string|max:255',
-            'city'            => 'nullable|string|max:255',
-            'address'         => 'nullable|string',
-            'website'         => 'nullable|url|max:255',
-        ]);
-
-        $contact = Contact::create($data + ['owner_id' => auth()->id()]);
+        $contact = Contact::create($request->validated() + ['owner_id' => auth()->id()]);
 
         return redirect()->route('app.contacts.show', $contact)->with('success', 'Contact created.');
     }
@@ -88,27 +75,9 @@ class ContactController extends Controller
         ]);
     }
 
-    public function update(Request $request, Contact $contact)
+    public function update(UpdateContactRequest $request, Contact $contact)
     {
-        $this->authorize('update', $contact);
-
-        $data = $request->validate([
-            'first_name'      => 'required|string|max:255',
-            'last_name'       => 'nullable|string|max:255',
-            'email'           => 'nullable|email|max:255',
-            'phone'           => 'nullable|string|max:50',
-            'mobile'          => 'nullable|string|max:50',
-            'job_title'       => 'nullable|string|max:255',
-            'company_id'      => 'nullable|exists:companies,id',
-            'lifecycle_stage' => 'nullable|string',
-            'source'          => 'nullable|string|max:255',
-            'country'         => 'nullable|string|max:255',
-            'city'            => 'nullable|string|max:255',
-            'address'         => 'nullable|string',
-            'website'         => 'nullable|url|max:255',
-        ]);
-
-        $contact->update($data);
+        $contact->update($request->validated());
 
         return back()->with('success', 'Contact updated.');
     }
