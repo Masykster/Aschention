@@ -13,16 +13,23 @@ import {
   BellIcon
 } from '@heroicons/vue/24/outline';
 
+import { usePage } from '@inertiajs/vue3';
+
 const isSidebarOpen = ref(true);
+const page = usePage();
+
+const hasPermission = (permission) => {
+  return page.props.auth.user?.permissions?.includes(permission);
+};
 
 const navigation = [
-  { name: 'Dashboard', href: route('app.dashboard'), icon: HomeIcon },
-  { name: 'Contacts', href: route('app.contacts.index'), icon: UsersIcon },
-  { name: 'Companies', href: route('app.companies.index'), icon: BriefcaseIcon },
-  { name: 'Deals', href: route('app.deals.index'), icon: CurrencyDollarIcon },
-  { name: 'Activities', href: route('app.activities.index'), icon: CalendarIcon },
-  { name: 'Pipelines', href: route('app.pipelines.index'), icon: ChartBarIcon },
-  { name: 'Settings', href: route('app.teams.index'), icon: Cog6ToothIcon },
+  { name: 'Dashboard', href: route('app.dashboard'), icon: HomeIcon, show: true },
+  { name: 'Contacts', href: route('app.contacts.index'), icon: UsersIcon, show: true },
+  { name: 'Companies', href: route('app.companies.index'), icon: BriefcaseIcon, show: true },
+  { name: 'Deals', href: route('app.deals.index'), icon: CurrencyDollarIcon, show: true },
+  { name: 'Activities', href: route('app.activities.index'), icon: CalendarIcon, show: true },
+  { name: 'Pipelines', href: route('app.pipelines.index'), icon: ChartBarIcon, show: hasPermission('settings.access') },
+  { name: 'Settings', href: route('app.teams.index'), icon: Cog6ToothIcon, show: hasPermission('settings.access') },
 ];
 </script>
 
@@ -35,15 +42,16 @@ const navigation = [
       </div>
       <div class="flex-1 overflow-y-auto py-4">
         <nav class="px-2 space-y-1">
-          <Link
-            v-for="item in navigation"
-            :key="item.name"
-            :href="item.href"
-            :class="[route().current(item.href + '*') ? 'bg-gray-800 text-white' : 'text-gray-300 hover:bg-gray-700 hover:text-white', 'group flex items-center px-2 py-2 text-sm font-medium rounded-md']"
-          >
-            <component :is="item.icon" class="mr-3 flex-shrink-0 h-6 w-6 text-gray-400 group-hover:text-gray-300" aria-hidden="true" />
-            {{ item.name }}
-          </Link>
+          <template v-for="item in navigation" :key="item.name">
+            <Link
+              v-if="item.show"
+              :href="item.href"
+              :class="[route().current(item.href + '*') ? 'bg-gray-800 text-white' : 'text-gray-300 hover:bg-gray-700 hover:text-white', 'group flex items-center px-2 py-2 text-sm font-medium rounded-md']"
+            >
+              <component :is="item.icon" class="mr-3 flex-shrink-0 h-6 w-6 text-gray-400 group-hover:text-gray-300" aria-hidden="true" />
+              {{ item.name }}
+            </Link>
+          </template>
         </nav>
       </div>
       <div class="p-4 border-t border-gray-700">

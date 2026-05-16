@@ -26,19 +26,22 @@ Route::middleware(['auth', 'verified'])->prefix('app')->name('app.')->group(func
     Route::resource('deals', DealController::class);
     Route::patch('deals/{deal}/stage', [DealController::class, 'updateStage'])->name('deals.stage.update');
     
-    Route::resource('pipelines', PipelineController::class);
-    Route::get('pipelines/{pipeline}/board', [PipelineController::class, 'board'])->name('pipelines.board');
-
-    Route::post('pipeline-stages', [PipelineStageController::class, 'store'])->name('pipeline-stages.store');
-    Route::patch('pipeline-stages/{pipelineStage}/reorder', [PipelineStageController::class, 'reorder'])->name('pipeline-stages.reorder');
-    Route::delete('pipeline-stages/{pipelineStage}', [PipelineStageController::class, 'destroy'])->name('pipeline-stages.destroy');
-
     Route::resource('activities', ActivityController::class);
     Route::patch('activities/{activity}/complete', [ActivityController::class, 'complete'])->name('activities.complete');
 
-    Route::resource('tags', TagController::class);
-    Route::resource('teams', TeamController::class);
-    Route::resource('custom-fields', CustomFieldController::class);
+    // Settings routes — admin + super_admin only
+    Route::middleware('permission:settings.access')->group(function () {
+        Route::resource('pipelines', PipelineController::class);
+        Route::post('pipeline-stages', [PipelineStageController::class, 'store'])->name('pipeline-stages.store');
+        Route::patch('pipeline-stages/{pipelineStage}/reorder', [PipelineStageController::class, 'reorder'])->name('pipeline-stages.reorder');
+        Route::delete('pipeline-stages/{pipelineStage}', [PipelineStageController::class, 'destroy'])->name('pipeline-stages.destroy');
+        Route::resource('tags', TagController::class);
+        Route::resource('teams', TeamController::class);
+        Route::resource('custom-fields', CustomFieldController::class);
+    });
+
+    // Board view accessible to all authenticated users
+    Route::get('pipelines/{pipeline}/board', [PipelineController::class, 'board'])->name('pipelines.board');
 });
 
 Route::middleware('auth')->group(function () {
