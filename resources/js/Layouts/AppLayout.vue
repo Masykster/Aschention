@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import { Link } from '@inertiajs/vue3';
 import { useToast } from '@/Composables/useToast.js';
 import AvatarInitials from '@/Components/AvatarInitials.vue';
+import ApplicationLogo from '@/Components/ApplicationLogo.vue';
 import { 
   HomeIcon, 
   UsersIcon, 
@@ -12,7 +13,8 @@ import {
   ChartBarIcon, 
   Cog6ToothIcon,
   MagnifyingGlassIcon,
-  BellIcon
+  BellIcon,
+  ArrowLeftOnRectangleIcon
 } from '@heroicons/vue/24/outline';
 
 import { usePage } from '@inertiajs/vue3';
@@ -38,44 +40,46 @@ const { visible: toastVisible, message: toastMessage, type: toastType, dismiss: 
 </script>
 
 <template>
-  <div class="h-screen flex overflow-hidden bg-gray-100">
-    <!-- Sidebar -->
-    <div class="flex flex-col w-64 bg-sidebar text-white transition-all duration-300" :class="{ '-ml-64': !isSidebarOpen }">
-      <div class="flex items-center justify-center h-16 bg-sidebar-darker font-bold text-2xl text-primary border-b border-gray-700">
-        Aschention
+  <div class="h-screen flex overflow-hidden bg-gray-50">
+    <div class="flex flex-col w-64 bg-gray-900 text-white transition-all duration-300 shadow-xl z-20" :class="{ '-ml-64': !isSidebarOpen }">
+      <div class="flex items-center h-16 px-6 bg-gray-950 border-b border-gray-800">
+        <ApplicationLogo class="block h-8 w-8 text-orange-500" />
+        <span class="ml-3 font-bold text-xl text-white tracking-wide">Aschention</span>
       </div>
-      <div class="flex-1 overflow-y-auto py-4">
-        <nav class="px-2 space-y-1">
+      
+      <div class="flex-1 overflow-y-auto py-6">
+        <nav class="px-4 space-y-2">
           <template v-for="item in navigation" :key="item.name">
             <Link
               v-if="item.show"
               :href="item.href"
-              :class="[route().current(item.href + '*') ? 'bg-gray-800 text-white' : 'text-gray-300 hover:bg-gray-700 hover:text-white', 'group flex items-center px-2 py-2 text-sm font-medium rounded-md']"
+              :class="[route().current(item.href + '*') ? 'bg-orange-500/15 text-orange-500 font-semibold' : 'text-gray-400 hover:bg-gray-800 hover:text-white', 'group flex items-center px-3 py-2.5 text-sm font-medium rounded-lg transition-all duration-200']"
             >
-              <component :is="item.icon" class="mr-3 flex-shrink-0 h-6 w-6 text-gray-400 group-hover:text-gray-300" aria-hidden="true" />
+              <component :is="item.icon" :class="[route().current(item.href + '*') ? 'text-orange-500' : 'text-gray-400 group-hover:text-white', 'mr-3 flex-shrink-0 h-5 w-5 transition-colors']" aria-hidden="true" />
               {{ item.name }}
             </Link>
           </template>
         </nav>
       </div>
-      <div class="p-4 border-t border-gray-700">
-        <div class="flex items-center">
-          <AvatarInitials :name="$page.props.auth.user.name" size="sm" />
-          <div class="ml-3">
-            <p class="text-sm font-medium text-white">{{ $page.props.auth.user.name }}</p>
-            <p class="text-xs text-gray-400 capitalize">{{ $page.props.auth.user.role }}</p>
-            <Link :href="route('logout')" method="post" as="button" class="text-xs font-medium text-gray-300 hover:text-gray-200">Logout</Link>
+
+      <div class="p-4 bg-gray-950 border-t border-gray-800">
+        <div class="flex items-center p-3 rounded-xl bg-gray-800/50 border border-gray-700/50 hover:border-gray-600 transition-colors">
+          <AvatarInitials :name="$page.props.auth.user.name" size="sm" class="ring-2 ring-gray-700" />
+          <div class="ml-3 flex-1 min-w-0">
+            <p class="text-sm font-semibold text-white truncate">{{ $page.props.auth.user.name }}</p>
+            <p class="text-xs text-gray-400 capitalize truncate mt-0.5">{{ $page.props.auth.user.role }}</p>
           </div>
+          <Link :href="route('logout')" method="post" as="button" class="ml-2 p-1.5 text-gray-400 hover:text-red-400 hover:bg-gray-700 rounded-lg transition-colors" title="Logout">
+            <ArrowLeftOnRectangleIcon class="w-5 h-5" />
+          </Link>
         </div>
       </div>
     </div>
 
-    <!-- Main column -->
-    <div class="flex flex-col w-0 flex-1 overflow-hidden">
-      <!-- Top header -->
-      <div class="relative z-10 flex-shrink-0 flex h-16 bg-white shadow">
-        <button type="button" class="px-4 border-r border-gray-200 text-gray-500 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary md:hidden" @click="isSidebarOpen = true">
-          <span class="sr-only">Open sidebar</span>
+    <div class="flex flex-col w-0 flex-1 overflow-hidden bg-gray-50/50">
+      <div class="relative z-10 flex-shrink-0 flex h-16 bg-white shadow-sm border-b border-gray-100">
+        <button type="button" class="px-4 border-r border-gray-200 text-gray-500 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-primary md:hidden" @click="isSidebarOpen = !isSidebarOpen">
+          <span class="sr-only">Toggle sidebar</span>
           <svg class="h-6 w-6" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h7" />
           </svg>
@@ -88,32 +92,29 @@ const { visible: toastVisible, message: toastMessage, type: toastType, dismiss: 
                 <div class="absolute inset-y-0 left-0 flex items-center pointer-events-none">
                   <MagnifyingGlassIcon class="h-5 w-5" aria-hidden="true" />
                 </div>
-                <input id="search-field" class="block w-full h-full pl-8 pr-3 py-2 border-transparent text-gray-900 placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-0 focus:border-transparent sm:text-sm" placeholder="Search contacts, deals, companies..." type="search" name="search" />
+                <input id="search-field" class="block w-full h-full pl-8 pr-3 py-2 border-transparent text-gray-900 placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-0 focus:border-transparent sm:text-sm bg-transparent" placeholder="Search contacts, deals, companies..." type="search" name="search" />
               </div>
             </form>
           </div>
           <div class="ml-4 flex items-center md:ml-6">
-            <button type="button" class="relative bg-white p-1 rounded-full text-gray-400 hover:text-gray-500 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary">
+            <button type="button" class="relative bg-gray-50 p-2 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500">
               <span class="sr-only">View notifications</span>
-              <BellIcon class="h-6 w-6" aria-hidden="true" />
-              <span v-if="$page.props.notifications?.unread_count" class="absolute -top-1 -right-1 inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-bold text-white bg-red-500 rounded-full">{{ $page.props.notifications.unread_count }}</span>
+              <BellIcon class="h-5 w-5" aria-hidden="true" />
+              <span v-if="$page.props.notifications?.unread_count" class="absolute top-0 right-0 inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-bold text-white bg-red-500 rounded-full border-2 border-white">{{ $page.props.notifications.unread_count }}</span>
             </button>
           </div>
         </div>
       </div>
 
-      <!-- Main content -->
       <main class="flex-1 relative z-0 overflow-y-auto focus:outline-none">
         <div class="py-6">
           <div class="max-w-7xl mx-auto px-4 sm:px-6 md:px-8">
-            <!-- Slot for page content -->
             <slot />
           </div>
         </div>
       </main>
     </div>
 
-    <!-- Toast -->
     <Transition
       enter-active-class="transform ease-out duration-300 transition"
       enter-from-class="translate-y-2 opacity-0 sm:translate-y-0 sm:translate-x-2"
@@ -126,7 +127,7 @@ const { visible: toastVisible, message: toastMessage, type: toastType, dismiss: 
         <div :class="[toastType === 'success' ? 'bg-green-50 border-green-400 text-green-800' : 'bg-red-50 border-red-400 text-red-800', 'rounded-lg border p-4 shadow-lg']">
           <div class="flex items-center justify-between">
             <p class="text-sm font-medium">{{ toastMessage }}</p>
-            <button @click="dismissToast" class="ml-3 inline-flex rounded-md p-1.5 focus:outline-none">
+            <button @click="dismissToast" class="ml-3 inline-flex rounded-md p-1.5 focus:outline-none hover:bg-black/5">
               <span class="sr-only">Dismiss</span>
               <svg class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M4.293 4.293a1 1 0 011.414 0L10 8.586l4.293-4.293a1 1 0 111.414 1.414L11.414 10l4.293 4.293a1 1 0 01-1.414 1.414L10 11.414l-4.293 4.293a1 1 0 01-1.414-1.414L8.586 10 4.293 5.707a1 1 0 010-1.414z" clip-rule="evenodd" /></svg>
             </button>
