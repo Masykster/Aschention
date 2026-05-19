@@ -31,7 +31,7 @@ function destroy(id) {
         <div class="flex items-center justify-between mb-6">
             <h1 class="text-2xl font-semibold text-gray-900">Deals</h1>
             <div class="flex gap-3">
-                <Link :href="route('app.pipelines.board', 1)" class="inline-flex items-center px-4 py-2.5 bg-white border border-gray-200 shadow-sm text-sm font-semibold rounded-lg text-gray-700 hover:bg-gray-50 hover:border-gray-300 transition-all duration-200">
+                <Link :href="route('app.deals.board')" class="inline-flex items-center px-4 py-2.5 bg-white border border-gray-200 shadow-sm text-sm font-semibold rounded-lg text-gray-700 hover:bg-gray-50 hover:border-gray-300 transition-all duration-200">
                     <svg class="w-4 h-4 mr-2 text-gray-500" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 17V7m0 10a2 2 0 01-2 2H5a2 2 0 01-2-2V7a2 2 0 012-2h2a2 2 0 012 2m0 10a2 2 0 002 2h2a2 2 0 002-2M9 7a2 2 0 012-2h2a2 2 0 012 2m0 10V7m0 10a2 2 0 002 2h2a2 2 0 002-2V7a2 2 0 00-2-2h-2a2 2 0 00-2 2" /></svg>
                     Board View
                 </Link>

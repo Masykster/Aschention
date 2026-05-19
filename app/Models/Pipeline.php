@@ -4,10 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Traits\HasTeamScope;
 
 class Pipeline extends Model
 {
-    use HasFactory;
+    use HasFactory, HasTeamScope;
 
     protected $fillable = [
         'name', 'team_id', 'is_default', 'order'

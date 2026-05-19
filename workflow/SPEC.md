@@ -1,14 +1,26 @@
 # CRM — Stable API Contracts
 
-> **This file:** Stable contracts only. Only updated when an interface changes.
+> **This file:** Stable contracts only. Updated when an interface changes.
 > **Upcoming work:** [PLAN.md](./PLAN.md)
 > **Decision history:** [ARCHIVE.md](./ARCHIVE.md)
 
 ---
 
+## Role Names
+
+| Slug (in code) | Display label (UI) | Icon |
+|---|---|---|
+| `admin` | Admin | Shield icon |
+| `manager` | Manager | Building/office icon |
+| `sales_user` | Sales User | Person/user icon |
+
+> These slugs are used in: spatie roles, policies, `auth.user.role` shared prop, role dropdown values, seeder, `HandleInertiaRequests`.
+
+---
+
 ## Route Table
 
-All CRM routes are under the `auth` + `verified` middleware group. Prefix: `/app`.
+All CRM routes are under `auth` + `verified` middleware. Prefix: `/app`.
 
 ### Dashboard
 
@@ -64,6 +76,26 @@ All CRM routes are under the `auth` + `verified` middleware group. Prefix: `/app
 | DELETE | `/app/activities/{activity}` | `ActivityController@destroy` | `activities.destroy` |
 | PATCH | `/app/activities/{activity}/complete` | `ActivityController@complete` | `activities.complete` |
 
+### Notes
+
+| Method | URI | Controller | Name |
+|---|---|---|---|
+| GET | `/app/notes` | `NoteController@index` | `notes.index` |
+| POST | `/app/notes` | `NoteController@store` | `notes.store` |
+| GET | `/app/notes/{note}` | `NoteController@show` | `notes.show` |
+| PATCH | `/app/notes/{note}` | `NoteController@update` | `notes.update` |
+| DELETE | `/app/notes/{note}` | `NoteController@destroy` | `notes.destroy` |
+
+### Tasks
+
+| Method | URI | Controller | Name |
+|---|---|---|---|
+| GET | `/app/tasks` | `TaskController@index` | `tasks.index` |
+| POST | `/app/tasks` | `TaskController@store` | `tasks.store` |
+| GET | `/app/tasks/{task}` | `TaskController@show` | `tasks.show` |
+| PATCH | `/app/tasks/{task}` | `TaskController@update` | `tasks.update` |
+| DELETE | `/app/tasks/{task}` | `TaskController@destroy` | `tasks.destroy` |
+
 ### Tags
 
 | Method | URI | Controller | Name |
@@ -89,6 +121,8 @@ All CRM routes are under the `auth` + `verified` middleware group. Prefix: `/app
 | POST | `/app/settings/team/invite` | `Settings\TeamController@invite` | `settings.team.invite` |
 | DELETE | `/app/settings/team/{user}` | `Settings\TeamController@remove` | `settings.team.remove` |
 | PATCH | `/app/settings/team/{user}/role` | `Settings\TeamController@changeRole` | `settings.team.role` |
+| GET | `/app/settings/users` | `Settings\UserController@index` | `settings.users` |
+| POST | `/app/settings/users` | `Settings\UserController@store` | `settings.users.store` |
 | GET | `/app/settings/pipelines` | `Settings\PipelineSettingsController@index` | `settings.pipelines` |
 | POST | `/app/settings/pipelines` | `Settings\PipelineSettingsController@store` | `settings.pipelines.store` |
 | PATCH | `/app/settings/pipelines/{pipeline}` | `Settings\PipelineSettingsController@update` | `settings.pipelines.update` |
@@ -99,29 +133,22 @@ All CRM routes are under the `auth` + `verified` middleware group. Prefix: `/app
 | POST | `/app/settings/custom-fields` | `Settings\CustomFieldController@store` | `settings.custom-fields.store` |
 | PATCH | `/app/settings/custom-fields/{field}` | `Settings\CustomFieldController@update` | `settings.custom-fields.update` |
 | DELETE | `/app/settings/custom-fields/{field}` | `Settings\CustomFieldController@destroy` | `settings.custom-fields.destroy` |
-| GET | `/app/settings/tags` | `Settings\TagController@index` | `settings.tags` |
 
 ---
 
 ## Inertia Shared Props
 
-Defined in `app/Http/Middleware/HandleInertiaRequests.php`. Available on every page via `usePage().props`.
-
 ```ts
-// TypeScript shape — actual values are PHP arrays
 {
   auth: {
     user: {
       id: number
       name: string
       email: string
-      avatar: string | null       // URL to avatar image, or null
-      role: 'super_admin' | 'admin' | 'member'
-      permissions: string[]       // e.g. ['contacts.create', 'deals.manage']
-      team: {
-        id: number
-        name: string
-      }
+      avatar: string | null
+      role: 'admin' | 'manager' | 'sales_user'   // ← slug, not display label
+      permissions: string[]
+      team: { id: number; name: string }
     }
   }
   flash: {
@@ -130,28 +157,16 @@ Defined in `app/Http/Middleware/HandleInertiaRequests.php`. Available on every p
   }
   notifications: {
     unread_count: number
-    latest: Notification[]        // last 5 unread, newest first
+    latest: Notification[]    // last 5 unread, newest first
   }
 }
 ```
 
 ---
 
-## Roles & Permissions
+## Roles & Permissions Matrix
 
-Managed via `spatie/laravel-permission`. Seeded by `RolesAndPermissionsSeeder`.
-
-### Roles
-
-| Role | Description |
-|---|---|
-| `super_admin` | Full access, including hard delete, team management, system-level actions |
-| `admin` | Full CRUD on all team records + settings (no hard delete, no super_admin promotion) |
-| `member` | CRUD on own records only. Read-only settings |
-
-### Permissions
-
-| Permission | member | admin | super_admin |
+| Permission | sales_user | manager | admin |
 |---|---|---|---|
 | `contacts.create` | ✅ | ✅ | ✅ |
 | `contacts.manage` | ❌ own only | ✅ | ✅ |
@@ -161,70 +176,53 @@ Managed via `spatie/laravel-permission`. Seeded by `RolesAndPermissionsSeeder`.
 | `deals.create` | ✅ | ✅ | ✅ |
 | `deals.manage` | ❌ own only | ✅ | ✅ |
 | `activities.manage` | ❌ own only | ✅ | ✅ |
+| `notes.create` | ✅ | ✅ | ✅ |
+| `notes.manage` | ❌ own only | ✅ | ✅ |
+| `tasks.create` | ✅ | ✅ | ✅ |
+| `tasks.manage` | ❌ own assigned | ✅ | ✅ |
 | `settings.access` | ❌ | ✅ | ✅ |
 | `team.manage` | ❌ | ✅ | ✅ |
 | `reports.view` | ❌ | ✅ | ✅ |
 | `records.hard_delete` | ❌ | ❌ | ✅ |
-| `team.super_admin` | ❌ | ❌ | ✅ |
-
----
-
-## Controller Response Conventions
-
-All controllers return `Inertia::render()` — never `response()->json()` (that is for `routes/api.php` only).
-
-### Index (list) response
-
-```php
-return Inertia::render('Contacts/Index', [
-    'contacts' => ContactResource::collection(
-        Contact::with(['company', 'owner', 'tags'])
-            ->filter($request->only(['search', 'stage', 'owner_id']))
-            ->paginate(15)
-            ->withQueryString()
-    ),
-    'filters' => $request->only(['search', 'stage', 'owner_id']),
-    'owners'  => UserResource::collection(User::ofTeam()->get()),
-]);
-```
-
-### Show (detail) response
-
-```php
-return Inertia::render('Contacts/Show', [
-    'contact' => new ContactResource(
-        $contact->load(['company', 'owner', 'tags', 'deals.stage', 'activities.owner'])
-    ),
-    'users' => UserResource::collection(User::ofTeam()->get()),
-]);
-```
-
-### Store / Update (success)
-
-```php
-return redirect()->route('contacts.show', $contact)
-    ->with('success', 'Contact created.');
-```
-
-### Store / Update (validation failure)
-
-Handled automatically by Inertia + Laravel form request — errors appear in `$page.props.errors`.
-
-### Destroy (success)
-
-```php
-return redirect()->route('contacts.index')
-    ->with('success', 'Contact deleted.');
-```
+| `users.manage` | ❌ | ❌ | ✅ |
 
 ---
 
 ## Form Validation Shapes
 
+### Note
+
+```php
+// StoreNoteRequest / UpdateNoteRequest
+[
+    'title'      => 'required|string|max:255',
+    'content'    => 'nullable|string',          // raw Tiptap HTML, no stripping
+    'contact_id' => 'nullable|exists:contacts,id',
+    'company_id' => 'nullable|exists:companies,id',
+    'deal_id'    => 'nullable|exists:deals,id',
+]
+```
+
+> **Note:** `content` is stored as raw HTML output from Tiptap. Do NOT pass through `strip_tags()` or any HTML purifier on store/update — Tiptap output is trusted (user's own input). Display with `v-html` in Vue.
+
+### Task
+
+```php
+// StoreTaskRequest / UpdateTaskRequest
+[
+    'title'       => 'required|string|max:255',
+    'status'      => 'required|in:todo,backlog,in_progress,done',
+    'priority'    => 'required|in:low,medium,high',
+    'due_date'    => 'nullable|date',
+    'assigned_to' => 'nullable|exists:users,id',
+    'contact_id'  => 'nullable|exists:contacts,id',
+    'deal_id'     => 'nullable|exists:deals,id',
+]
+```
+
 ### Contact
 
 ```php
-// StoreContactRequest / UpdateContactRequest
 [
     'first_name'      => 'required|string|max:100',
     'last_name'       => 'required|string|max:100',
@@ -247,7 +245,6 @@ return redirect()->route('contacts.index')
 ### Deal
 
 ```php
-// StoreDealRequest / UpdateDealRequest
 [
     'name'        => 'required|string|max:200',
     'amount'      => 'nullable|numeric|min:0',
@@ -265,7 +262,6 @@ return redirect()->route('contacts.index')
 ### Activity
 
 ```php
-// StoreActivityRequest
 [
     'type'        => 'required|in:call,email,task,note,meeting',
     'subject'     => 'required|string|max:255',
@@ -278,61 +274,94 @@ return redirect()->route('contacts.index')
 ]
 ```
 
-### moveStage (Deal)
+---
 
-```php
-// Inline validation in DealController@moveStage
-[
-    'stage_id' => 'required|exists:pipeline_stages,id',
-]
+## RichTextEditor — Tiptap Toolbar Spec
+
+Toolbar buttons in exact order (left to right), matching screenshot Image 2:
+
+| Position | Button | Tiptap Extension | Action |
+|---|---|---|---|
+| 1 | **H1** | `StarterKit` (Heading level 1) | Toggle heading 1 |
+| 2 | **T** | Paragraph | Toggle paragraph (normal text) |
+| 3 | **B** | Bold | Toggle bold |
+| 4 | *I* | Italic | Toggle italic |
+| 5 | ≡· | BulletList | Toggle bullet list |
+| 6 | 1. | OrderedList | Toggle ordered list |
+| 7 | ☑ | TaskList + TaskItem | Toggle task list |
+| 8 | ≡← | TextAlign left | Align left |
+| 9 | ≡↔ | TextAlign center | Align center |
+| 10 | ≡→ | TextAlign right | Align right |
+| 11 | **A** (colored) | Color | Text color picker |
+| 12 | 🖼 | Image | Insert image (URL or upload) |
+| 13 | ⊞ | Image (embed) | Embed image |
+| 14 | ⊟ | Table | Insert table |
+| 15 | — | HorizontalRule | Insert horizontal rule |
+| 16 | ⛓ | Link | Set/unset link |
+| 17 | " | Blockquote | Toggle blockquote |
+| 18 | `<>` | CodeBlock | Toggle code block |
+| 19 | `···` | — | Show overflow buttons |
+
+Toolbar sits above a horizontal scrollbar (for narrow viewports). The editing area has min-height 200px and is scrollable.
+
+**Props:**
+
+```ts
+defineProps<{
+  modelValue: string        // HTML string (v-model)
+  placeholder?: string
+  readonly?: boolean
+}>()
+defineEmits<{ 'update:modelValue': [value: string] }>()
 ```
 
 ---
 
-## Data Models Summary
+## Task Status — Display Spec
 
-### Contact
+| Value | Display | Icon | Tailwind color |
+|---|---|---|---|
+| `todo` | Todo | ○ circle outline | `text-slate-500` |
+| `backlog` | Backlog | ◌ dashed circle | `text-slate-400` |
+| `in_progress` | In Progress | ⊙ circle-dot | `text-blue-500` |
+| `done` | Done | ✓ filled circle | `text-green-500` |
 
-| Field | Type | Notes |
+## Task Priority — Display Spec
+
+| Value | Display | Tailwind color |
 |---|---|---|
-| `lifecycle_stage` | enum | `subscriber \| lead \| mql \| sql \| opportunity \| customer \| evangelist` |
-| `lead_status` | string | Free-form status distinct from lifecycle_stage |
-| `owner_id` | FK → users | The member responsible for this contact |
-| `company_id` | FK → companies | Nullable |
+| `low` | Low | `text-slate-500` |
+| `medium` | Medium | `text-amber-500` |
+| `high` | High | `text-orange-500` |
 
-### Deal
+---
 
-| Field | Type | Notes |
+## Badge Variants (Badge.vue)
+
+```ts
+defineProps<{
+  variant:
+    | 'lifecycle'      // subscriber/lead/mql/sql/opportunity/customer/evangelist
+    | 'deal_status'    // open/won/lost
+    | 'task_status'    // todo/backlog/in_progress/done
+    | 'task_priority'  // low/medium/high
+    | 'role'           // admin/manager/sales_user
+    | 'activity_type'  // call/email/task/note/meeting
+  value: string
+}>()
+```
+
+### Role badge colors
+
+| Role | Background | Text |
 |---|---|---|
-| `status` | enum | `open \| won \| lost` |
-| `pipeline_id` | FK → pipelines | Required |
-| `stage_id` | FK → pipeline_stages | Required |
-| `probability` | int 0–100 | Auto-set from stage on create, then editable |
-| `lost_reason` | string | Required when `status = lost` |
-
-### PipelineStage
-
-| Field | Type | Notes |
-|---|---|---|
-| `is_won` | boolean | At most one stage per pipeline |
-| `is_lost` | boolean | At most one stage per pipeline |
-| `probability` | int 0–100 | Copied to deal on stage assignment |
-| `color` | string | Tailwind color class or hex — TBD (see Phase 9 decisions) |
-
-### Activity
-
-| Field | Type | Notes |
-|---|---|---|
-| `type` | enum | `call \| email \| task \| note \| meeting` |
-| `due_date` | datetime | Required for task, call, meeting |
-| `completed_at` | datetime | null = incomplete |
-| Polymorphic | — | Can belong to Contact OR Company OR Deal via `contact_id`, `company_id`, `deal_id` — all nullable, at least one required |
+| `admin` | `bg-violet-100` | `text-violet-700` |
+| `manager` | `bg-blue-100` | `text-blue-700` |
+| `sales_user` | `bg-slate-100` | `text-slate-700` |
 
 ---
 
 ## Lifecycle Stage Display Colors
-
-Used in `Badge.vue` and table cells. Tailwind classes.
 
 | Stage | Background | Text |
 |---|---|---|
@@ -348,9 +377,7 @@ Used in `Badge.vue` and table cells. Tailwind classes.
 
 ## Activity Type Icons (Heroicons)
 
-Used in activity timeline and activity list rows.
-
-| Type | Icon name |
+| Type | Icon |
 |---|---|
 | `call` | `PhoneIcon` |
 | `email` | `EnvelopeIcon` |
@@ -367,9 +394,9 @@ Used in activity timeline and activity list rows.
 ```ts
 defineProps<{
   show: boolean
-  size?: 'sm' | 'md' | 'lg' | 'xl'   // default: 'md'
+  size?: 'sm' | 'md' | 'lg' | 'xl'
   title?: string
-  closeable?: boolean                  // default: true
+  closeable?: boolean
 }>()
 defineEmits<{ close: [] }>()
 ```
@@ -380,7 +407,7 @@ defineEmits<{ close: [] }>()
 defineProps<{
   show: boolean
   title?: string
-  width?: 'md' | 'lg' | 'xl'         // default: 'lg' (480px)
+  width?: 'md' | 'lg' | 'xl'
 }>()
 defineEmits<{ close: [] }>()
 ```
@@ -389,28 +416,68 @@ defineEmits<{ close: [] }>()
 
 ```ts
 defineProps<{
-  variant: 'lifecycle' | 'deal_status' | 'activity_type' | 'role'
-  value: string     // e.g. 'lead', 'won', 'task', 'admin'
+  variant: 'lifecycle' | 'deal_status' | 'task_status' | 'task_priority' | 'role' | 'activity_type'
+  value: string
 }>()
 ```
 
-### `<Pagination>`
+### `<RichTextEditor>`
 
 ```ts
-// Pass Inertia paginated meta directly
 defineProps<{
-  links: Array<{ url: string | null; label: string; active: boolean }>
+  modelValue: string
+  placeholder?: string
+  readonly?: boolean
 }>()
+defineEmits<{ 'update:modelValue': [value: string] }>()
 ```
 
-### `<AvatarInitials>`
+### `<EditNoteModal>`
 
 ```ts
 defineProps<{
-  name: string
-  size?: 'xs' | 'sm' | 'md' | 'lg'   // default: 'md'
+  show: boolean
+  note: { id: number; title: string; content: string }
 }>()
-// Color is deterministic from name hash — consistent across sessions
+defineEmits<{ close: []; updated: [] }>()
+```
+
+### `<CreateNoteModal>`
+
+```ts
+defineProps<{
+  show: boolean
+  contactId?: number | null
+  companyId?: number | null
+  dealId?: number | null
+}>()
+defineEmits<{ close: []; created: [] }>()
+```
+
+### `<NoteCard>`
+
+```ts
+defineProps<{
+  note: {
+    id: number
+    title: string
+    content: string       // raw HTML — strip tags for preview
+    owner: { name: string; avatar: string | null }
+    updated_at: string    // ISO date string — display as relative time
+  }
+}>()
+defineEmits<{ edit: []; delete: [] }>()
+```
+
+### `<CreateTaskModal>`
+
+```ts
+defineProps<{
+  show: boolean
+  contactId?: number | null
+  dealId?: number | null
+}>()
+defineEmits<{ close: []; created: [] }>()
 ```
 
 ### `<LogActivityModal>`
@@ -433,7 +500,52 @@ defineProps<{
   dealId: number | null
 }>()
 defineEmits<{ close: []; updated: [] }>()
-// Fetches deal data internally via Inertia visit or prop passed from parent
+```
+
+### `<AvatarInitials>`
+
+```ts
+defineProps<{
+  name: string
+  size?: 'xs' | 'sm' | 'md' | 'lg'
+}>()
+```
+
+### `<Pagination>`
+
+```ts
+defineProps<{
+  links: Array<{ url: string | null; label: string; active: boolean }>
+}>()
+```
+
+---
+
+## Settings Sidebar Structure
+
+Matches frappe/crm settings panel (screenshot Image 4):
+
+```
+User Configuration
+  Profile
+  Preferences
+
+System Configuration
+  General
+  Dashboard
+  Defaults
+  Brand
+
+User Management
+  Users         ← admin only
+  Invite User   ← manager + admin
+
+Email
+  Accounts
+  Templates
+
+Automation & Rules
+  Assignment Rules
 ```
 
 ---
@@ -441,7 +553,6 @@ defineEmits<{ close: []; updated: [] }>()
 ## HandleInertiaRequests — share() shape
 
 ```php
-// app/Http/Middleware/HandleInertiaRequests.php
 public function share(Request $request): array
 {
     return array_merge(parent::share($request), [
@@ -450,8 +561,8 @@ public function share(Request $request): array
                 'id'          => $request->user()->id,
                 'name'        => $request->user()->name,
                 'email'       => $request->user()->email,
-                'avatar'      => $request->user()->avatar_url,   // accessor
-                'role'        => $request->user()->roles->first()?->name,
+                'avatar'      => $request->user()->avatar_url,
+                'role'        => $request->user()->roles->first()?->name, // 'admin'|'manager'|'sales_user'
                 'permissions' => $request->user()->getPermissionNames(),
                 'team'        => [
                     'id'   => $request->user()->team?->id,
@@ -464,10 +575,8 @@ public function share(Request $request): array
             'error'   => $request->session()->get('error'),
         ],
         'notifications' => $request->user() ? [
-            'unread_count' => $request->user()
-                ->unreadNotifications()
-                ->count(),
-            'latest' => $request->user()
+            'unread_count' => $request->user()->unreadNotifications()->count(),
+            'latest'       => $request->user()
                 ->unreadNotifications()
                 ->latest()
                 ->take(5)
@@ -487,35 +596,33 @@ public function share(Request $request): array
 
 ## Search Response Shape
 
-`GET /app/search?q={query}` — used by CommandPalette.
+`GET /app/search?q={query}` — used by CommandPalette (Cmd+K).
 
 ```json
 {
   "results": {
-    "contacts": [
-      { "id": 1, "name": "Alice Smith", "company": "Acme Corp", "url": "/app/contacts/1" }
-    ],
-    "companies": [
-      { "id": 2, "name": "Acme Corp", "url": "/app/companies/2" }
-    ],
-    "deals": [
-      { "id": 3, "name": "Acme Corp Q1 Deal", "amount": 150000, "stage": "Proposal", "url": "/app/deals/3" }
-    ]
+    "contacts": [{ "id": 1, "name": "Alice Smith", "company": "Acme", "url": "/app/contacts/1" }],
+    "companies": [{ "id": 2, "name": "Acme Corp", "url": "/app/companies/2" }],
+    "deals": [{ "id": 3, "name": "Q1 Deal", "amount": 150000, "stage": "Proposal", "url": "/app/deals/3" }],
+    "notes": [{ "id": 4, "title": "Pricing Discussion", "url": "/app/notes/4" }],
+    "tasks": [{ "id": 5, "title": "Send proposal", "status": "todo", "url": "/app/tasks/5" }]
   }
 }
 ```
 
-Maximum 5 results per entity type. Searches by `name` + `email` (contacts), `name` + `domain` (companies), `name` (deals).
+Max 5 results per entity type.
 
 ---
 
 ## Pagination Defaults
 
-| Context | Per-page | Notes |
-|---|---|---|
-| Contacts index | 15 | |
-| Companies index | 15 | |
-| Deals list | 15 | |
-| Activities index | 20 | |
-| Deals per Kanban column | 20 | Loaded inline per stage |
-| Search results | 5 per type | Not paginated |
+| Context | Per-page |
+|---|---|
+| Contacts index | 15 |
+| Companies index | 15 |
+| Deals list | 15 |
+| Notes index | 20 |
+| Tasks index | 20 |
+| Activities index | 20 |
+| Deals per Kanban column | 20 |
+| Search results | 5 per type |

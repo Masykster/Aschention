@@ -9,12 +9,12 @@ class CompanyPolicy
 {
     public function viewAny(User $user): bool
     {
-        return $user->hasAnyPermission(['companies.view', 'companies.create']);
+        return true;
     }
 
     public function view(User $user, Company $company): bool
     {
-        return $user->hasPermissionTo('companies.view');
+        return true;
     }
 
     public function create(User $user): bool
@@ -24,21 +24,11 @@ class CompanyPolicy
 
     public function update(User $user, Company $company): bool
     {
-        return $user->hasPermissionTo('companies.update');
+        return $user->hasPermissionTo('companies.manage');
     }
 
     public function delete(User $user, Company $company): bool
     {
-        return $user->hasPermissionTo('companies.delete');
-    }
-
-    public function forceDelete(User $user, Company $company): bool
-    {
-        return $user->hasPermissionTo('system.hard_delete');
-    }
-
-    public function restore(User $user, Company $company): bool
-    {
-        return $user->hasPermissionTo('system.restore');
+        return $user->hasPermissionTo('companies.manage');
     }
 }

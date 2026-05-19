@@ -35,6 +35,13 @@ const submit = () => {
     <GuestLayout>
         <Head title="Reset Password" />
 
+        <div class="mb-6">
+            <h2 class="mt-6 text-3xl font-extrabold text-gray-900">Create new password</h2>
+            <p class="mt-2 text-sm text-gray-600">
+                Please enter your new password below.
+            </p>
+        </div>
+
         <form @submit.prevent="submit">
             <div>
                 <InputLabel for="email" value="Email" />

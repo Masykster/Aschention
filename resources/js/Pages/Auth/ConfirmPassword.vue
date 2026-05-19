@@ -21,9 +21,11 @@ const submit = () => {
     <GuestLayout>
         <Head title="Confirm Password" />
 
-        <div class="mb-4 text-sm text-gray-600 dark:text-gray-400">
-            This is a secure area of the application. Please confirm your
-            password before continuing.
+        <div class="mb-6">
+            <h2 class="mt-6 text-3xl font-extrabold text-gray-900">Confirm password</h2>
+            <p class="mt-2 text-sm text-gray-600">
+                This is a secure area of the application. Please confirm your password before continuing.
+            </p>
         </div>
 
         <form @submit.prevent="submit">

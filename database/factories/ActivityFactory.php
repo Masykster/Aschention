@@ -14,7 +14,7 @@ class ActivityFactory extends Factory
     public function definition(): array
     {
         return [
-            'type' => $this->faker->randomElement(['call', 'email', 'meeting', 'task']),
+            'type' => $this->faker->randomElement(['call', 'email', 'meeting']),
             'subject' => $this->faker->sentence(),
             'body' => $this->faker->paragraph(),
             'due_date' => $this->faker->dateTimeBetween('-1 month', '+1 month'),

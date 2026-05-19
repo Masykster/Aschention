@@ -14,6 +14,7 @@ class ActivityController extends Controller
     public function index(Request $request)
     {
         $activities = Activity::with(['contact', 'company', 'deal', 'owner'])
+            ->whereIn('type', ['call', 'email', 'meeting'])
             ->when($request->type, fn($q) => $q->where('type', $request->type))
             ->when($request->status === 'completed', fn($q) => $q->whereNotNull('completed_at'))
             ->when($request->status === 'pending', fn($q) => $q->whereNull('completed_at'))
@@ -26,6 +27,8 @@ class ActivityController extends Controller
         return Inertia::render('Activities/Index', [
             'activities' => $activities,
             'filters' => $request->only(['type', 'status']),
+            'contacts' => Contact::select('id', 'first_name', 'last_name')->get(),
+            'deals' => Deal::select('id', 'name')->get(),
         ]);
     }
 
@@ -41,7 +44,7 @@ class ActivityController extends Controller
     public function store(Request $request)
     {
         $data = $request->validate([
-            'type'       => 'required|in:call,email,task,note,meeting',
+            'type'       => 'required|in:call,email,meeting',
             'subject'    => 'required|string|max:255',
             'body'       => 'nullable|string',
             'due_date'   => 'nullable|date',
@@ -50,7 +53,16 @@ class ActivityController extends Controller
             'deal_id'    => 'nullable|exists:deals,id',
         ]);
 
-        Activity::create($data + ['owner_id' => auth()->id()]);
+        $activity = Activity::create($data + ['owner_id' => auth()->id()]);
+
+        if ($data['type'] === 'email' && !empty($data['contact_id'])) {
+            $contact = Contact::find($data['contact_id']);
+            if ($contact && $contact->email) {
+                \Illuminate\Support\Facades\Mail::to($contact->email)
+                    ->send(new \App\Mail\SimpleEmail($data['subject'], $data['body'] ?? ''));
+                $activity->update(['completed_at' => now()]); // Auto-complete sent emails
+            }
+        }
 
         return back()->with('success', 'Activity logged.');
     }
@@ -68,7 +80,7 @@ class ActivityController extends Controller
     public function update(Request $request, Activity $activity)
     {
         $data = $request->validate([
-            'type'       => 'required|in:call,email,task,note,meeting',
+            'type'       => 'required|in:call,email,meeting',
             'subject'    => 'required|string|max:255',
             'body'       => 'nullable|string',
             'due_date'   => 'nullable|date',

@@ -11,10 +11,11 @@ import {
 const props = defineProps({
     contact: Object,
     companies: Array,
+    users: Array,
 });
 
-const activeTab = ref('all');
-const activityTypes = ['all', 'call', 'email', 'task', 'note', 'meeting'];
+const activeTab = ref('activities');
+const activityTypes = ['all', 'call', 'email', 'meeting'];
 
 const activityIcons = {
     call: PhoneIcon,
@@ -25,9 +26,21 @@ const activityIcons = {
 };
 
 const filteredActivities = () => {
-    if (activeTab.value === 'all') return props.contact.activities || [];
-    return (props.contact.activities || []).filter(a => a.type === activeTab.value);
+    let list = props.contact.activities || [];
+    if (activeTab.value !== 'activities') return []; // We have separate tabs for notes/tasks now
+    if (activityFilter.value !== 'all') {
+        list = list.filter(a => a.type === activityFilter.value);
+    }
+    return list;
 };
+
+const activityFilter = ref('all');
+const showCreateNoteModal = ref(false);
+const showCreateTaskModal = ref(false);
+
+import CreateNoteModal from '@/Components/Notes/CreateNoteModal.vue';
+import CreateTaskModal from '@/Components/Tasks/CreateTaskModal.vue';
+import { useTimeAgo } from '@vueuse/core';
 
 const logForm = useForm({
     type: 'note',
@@ -184,7 +197,7 @@ function saveContact() {
                     <form @submit.prevent="submitLog" class="space-y-3">
                         <div class="flex gap-2 flex-wrap">
                             <button
-                                v-for="type in ['call','email','task','note','meeting']"
+                                v-for="type in ['call','email','meeting']"
                                 :key="type"
                                 type="button"
                                 @click="logForm.type = type"
@@ -204,47 +217,115 @@ function saveContact() {
                     </form>
                 </div>
 
-                <!-- Timeline -->
-                <div class="bg-white shadow rounded-lg p-4">
-                    <div class="flex gap-2 mb-4 flex-wrap">
-                        <button
-                            v-for="tab in activityTypes"
-                            :key="tab"
-                            @click="activeTab = tab"
-                            :class="['px-3 py-1 text-xs rounded-full capitalize font-medium transition-colors', activeTab === tab ? 'bg-sidebar text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200']"
-                        >
-                            {{ tab }}
-                        </button>
+                <!-- Main Tab Strip -->
+                <div class="bg-white shadow rounded-lg overflow-hidden">
+                    <div class="border-b border-gray-200">
+                        <nav class="-mb-px flex space-x-8 px-4" aria-label="Tabs">
+                            <button @click="activeTab = 'activities'" :class="[activeTab === 'activities' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300', 'whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm']">
+                                Activity
+                            </button>
+                            <button @click="activeTab = 'notes'" :class="[activeTab === 'notes' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300', 'whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm']">
+                                Notes
+                            </button>
+                            <button @click="activeTab = 'tasks'" :class="[activeTab === 'tasks' ? 'border-primary text-primary' : 'border-transparent text-gray-500 hover:text-gray-700 hover:border-gray-300', 'whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm']">
+                                Tasks
+                            </button>
+                        </nav>
                     </div>
 
-                    <div class="relative">
-                        <div v-if="filteredActivities().length === 0" class="text-center text-gray-400 text-sm py-8">No activities yet</div>
-                        <div v-else class="space-y-4">
-                            <div v-for="activity in filteredActivities()" :key="activity.id" class="flex gap-3 p-3 rounded-lg hover:bg-gray-50 transition-colors">
-                                <div class="flex-shrink-0 mt-0.5">
-                                    <div class="h-8 w-8 rounded-full bg-gray-100 flex items-center justify-center">
-                                        <component :is="activityIcons[activity.type]" class="h-4 w-4 text-gray-500" />
+                    <!-- Activities Tab Content -->
+                    <div v-show="activeTab === 'activities'" class="p-4">
+                        <div class="flex gap-2 mb-4 flex-wrap">
+                            <button
+                                v-for="filter in activityTypes"
+                                :key="filter"
+                                @click="activityFilter = filter"
+                                :class="['px-3 py-1 text-xs rounded-full capitalize font-medium transition-colors', activityFilter === filter ? 'bg-sidebar text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200']"
+                            >
+                                {{ filter }}
+                            </button>
+                        </div>
+
+                        <div class="relative">
+                            <div v-if="filteredActivities().length === 0" class="text-center text-gray-400 text-sm py-8">No activities yet</div>
+                            <div v-else class="space-y-4">
+                                <div v-for="activity in filteredActivities()" :key="activity.id" class="flex gap-3 p-3 rounded-lg hover:bg-gray-50 transition-colors">
+                                    <div class="flex-shrink-0 mt-0.5">
+                                        <div class="h-8 w-8 rounded-full bg-gray-100 flex items-center justify-center">
+                                            <component :is="activityIcons[activity.type] || DocumentTextIcon" class="h-4 w-4 text-gray-500" />
+                                        </div>
+                                    </div>
+                                    <div class="flex-1 min-w-0">
+                                        <div class="flex items-start justify-between">
+                                            <div>
+                                                <p class="text-sm font-medium text-gray-800">{{ activity.subject }}</p>
+                                                <Badge variant="activity_type" :value="activity.type" class="mt-1" />
+                                            </div>
+                                            <div class="flex items-center gap-2 ml-2 flex-shrink-0">
+                                                <span v-if="activity.completed_at" class="text-xs text-green-600 font-medium">✓ Done</span>
+                                                <button v-else @click="completeActivity(activity.id)" class="text-xs text-primary hover:underline font-medium">Complete</button>
+                                            </div>
+                                        </div>
+                                        <p v-if="activity.body" class="text-xs text-gray-500 mt-1 line-clamp-2">{{ activity.body }}</p>
+                                        <p class="text-xs text-gray-400 mt-1">
+                                            <span v-if="activity.owner">{{ activity.owner.name }} · </span>
+                                            {{ new Date(activity.created_at).toLocaleString() }}
+                                            <span v-if="activity.due_date" :class="{'text-red-500': new Date(activity.due_date) < new Date() && !activity.completed_at}">
+                                                 · Due: {{ new Date(activity.due_date).toLocaleDateString() }}
+                                            </span>
+                                        </p>
                                     </div>
                                 </div>
-                                <div class="flex-1 min-w-0">
-                                    <div class="flex items-start justify-between">
-                                        <div>
-                                            <p class="text-sm font-medium text-gray-800">{{ activity.subject }}</p>
-                                            <Badge variant="activity_type" :value="activity.type" class="mt-1" />
-                                        </div>
-                                        <div class="flex items-center gap-2 ml-2 flex-shrink-0">
-                                            <span v-if="activity.completed_at" class="text-xs text-green-600 font-medium">✓ Done</span>
-                                            <button v-else @click="completeActivity(activity.id)" class="text-xs text-primary hover:underline font-medium">Complete</button>
-                                        </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Notes Tab Content -->
+                    <div v-show="activeTab === 'notes'" class="p-4">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-sm font-medium text-gray-900">Notes</h3>
+                            <button @click="showCreateNoteModal = true" class="text-xs text-primary hover:underline font-medium">+ Add Note</button>
+                        </div>
+                        <div v-if="!contact.notes || contact.notes.length === 0" class="text-center text-gray-400 text-sm py-8">
+                            No notes yet. Create your first note.
+                        </div>
+                        <div v-else class="space-y-3">
+                            <div v-for="note in contact.notes" :key="note.id" class="border border-gray-200 rounded-lg p-3 hover:bg-gray-50 transition-colors group relative">
+                                <h4 class="text-sm font-medium text-gray-900 pr-8">{{ note.title }}</h4>
+                                <Link :href="route('app.notes.show', note.id)" class="absolute top-3 right-3 text-gray-400 opacity-0 group-hover:opacity-100 transition-opacity">
+                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                </Link>
+                                <p class="text-xs text-gray-500 mt-1 line-clamp-2">{{ note.content.replace(/<[^>]*>?/gm, '') || 'No content...' }}</p>
+                                <div class="mt-2 flex items-center text-xs text-gray-400">
+                                    <AvatarInitials v-if="note.owner" :name="note.owner.name" size="xs" class="mr-1.5" />
+                                    {{ note.owner ? note.owner.name : 'Unknown' }} · {{ new Date(note.updated_at).toLocaleDateString() }}
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Tasks Tab Content -->
+                    <div v-show="activeTab === 'tasks'" class="p-4">
+                        <div class="flex justify-between items-center mb-4">
+                            <h3 class="text-sm font-medium text-gray-900">Tasks</h3>
+                            <button @click="showCreateTaskModal = true" class="text-xs text-primary hover:underline font-medium">+ Add Task</button>
+                        </div>
+                        <div v-if="!contact.tasks || contact.tasks.length === 0" class="text-center text-gray-400 text-sm py-8">
+                            No tasks yet. Create a new task.
+                        </div>
+                        <div v-else class="space-y-3">
+                            <div v-for="task in contact.tasks" :key="task.id" class="border border-gray-200 rounded-lg p-3 hover:bg-gray-50 transition-colors">
+                                <div class="flex items-start justify-between">
+                                    <div class="flex items-center space-x-2">
+                                        <Badge variant="task_priority" :value="task.priority" />
+                                        <Badge variant="task_status" :value="task.status" />
                                     </div>
-                                    <p v-if="activity.body" class="text-xs text-gray-500 mt-1 line-clamp-2">{{ activity.body }}</p>
-                                    <p class="text-xs text-gray-400 mt-1">
-                                        <span v-if="activity.owner">{{ activity.owner.name }} · </span>
-                                        {{ new Date(activity.created_at).toLocaleString() }}
-                                        <span v-if="activity.due_date" :class="{'text-red-500': new Date(activity.due_date) < new Date() && !activity.completed_at}">
-                                             · Due: {{ new Date(activity.due_date).toLocaleDateString() }}
-                                        </span>
-                                    </p>
+                                    <span v-if="task.due_date" class="text-xs text-gray-500">Due: {{ new Date(task.due_date).toLocaleDateString() }}</span>
+                                </div>
+                                <h4 class="text-sm font-medium text-gray-900 mt-2">{{ task.title }}</h4>
+                                <div class="mt-2 flex items-center text-xs text-gray-500">
+                                    <span v-if="task.assigned_to">Assigned to: {{ task.assigned_to.name }}</span>
+                                    <span v-else class="italic">Unassigned</span>
                                 </div>
                             </div>
                         </div>
@@ -252,5 +333,18 @@ function saveContact() {
                 </div>
             </div>
         </div>
+
+        <CreateNoteModal 
+            :show="showCreateNoteModal" 
+            :contactId="contact.id" 
+            @close="showCreateNoteModal = false" 
+        />
+
+        <CreateTaskModal 
+            :show="showCreateTaskModal" 
+            :users="users" 
+            :contactId="contact.id" 
+            @close="showCreateTaskModal = false" 
+        />
     </AppLayout>
 </template>

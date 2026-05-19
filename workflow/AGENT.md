@@ -12,9 +12,12 @@
 - Real-time: Laravel Reverb (WebSockets) or Pusher
 - DB: MySQL 8
 
-**Core entities:** Contact, Company, Deal, Pipeline, PipelineStage, Activity, Tag, CustomField, CustomFieldValue, EmailLog, Notification, Team, User
+**Core entities:** Contact, Company, Deal, Pipeline, PipelineStage, Activity, Note, Task, Tag, CustomField, CustomFieldValue, EmailLog, Notification, Team, User
 
-**Roles (spatie/laravel-permission):** `super_admin`, `admin`, `member`
+**Roles (spatie/laravel-permission):** `admin`, `manager`, `sales_user`
+
+> ⚠️ **Role rename (from previous version):** `super_admin` → `admin`, `admin` → `manager`, `member` → `sales_user`.
+> All policies, seeders, UI labels, and SPEC references use the new names. See ARCHIVE.md D-008.
 
 **Status:** Early development — migrations and models are complete. Controllers, views, and frontend pages are in progress. See [PLAN.md](./.pi/PLAN.md) for what is being built next.
 
@@ -28,7 +31,6 @@
 | Stable API contracts (routes, controller conventions, Inertia shared props) | [SPEC.md](./.pi/SPEC.md) |
 | Why code is the way it is (decisions, bugs fixed, history) | [ARCHIVE.md](./.pi/ARCHIVE.md) |
 | User workflow documentation (all three roles, edge cases) | [WORKFLOW.md](./.pi/WORKFLOW.md) |
-| Form scripting user guide | [feats/form-scripting/guide.md](./.pi/feats/form-scripting/guide.md) |
 
 ---
 
@@ -38,93 +40,94 @@
 
 | File | Role |
 |---|---|
-| `routes/web.php` | All Inertia routes. Auth routes (Breeze) + protected `/app/*` group + settings routes |
+| `routes/web.php` | All Inertia routes. Auth (Breeze) + protected `/app/*` group + settings routes |
 | `app/Http/Middleware/HandleInertiaRequests.php` | Shares `auth.user`, `flash`, `notifications` to every Inertia page |
 | `bootstrap/app.php` | Registers `HandleInertiaRequests` middleware |
-| `app/Http/Controllers/DashboardController.php` | KPI stats, chart data, recent records — all passed via `Inertia::render` |
+| `app/Http/Controllers/DashboardController.php` | KPI stats, chart data, recent records — via `Inertia::render` |
 
 ### Backend — CRM Controllers
 
 | File | Role |
 |---|---|
-| `app/Http/Controllers/ContactController.php` | Resourceful. Index = paginated + filtered. Show = with activities, deals, tags |
+| `app/Http/Controllers/ContactController.php` | Resourceful. Eager-load: `company`, `owner`, `tags`, `deals` on `show` |
 | `app/Http/Controllers/CompanyController.php` | Resourceful. Scoped to team |
-| `app/Http/Controllers/DealController.php` | Resourceful + `moveStage` (PATCH `/deals/{deal}/stage`) |
-| `app/Http/Controllers/ActivityController.php` | Resourceful + `complete` (PATCH `/activities/{id}/complete`) |
+| `app/Http/Controllers/DealController.php` | Resourceful + `moveStage` + `markWon` + `markLost` |
+| `app/Http/Controllers/ActivityController.php` | Resourceful + `complete` (PATCH) |
+| `app/Http/Controllers/NoteController.php` | Resourceful. Body stored as HTML (Tiptap output). Standalone + optionally linked to Contact/Company/Deal |
+| `app/Http/Controllers/TaskController.php` | Resourceful. Status: `todo/backlog/in_progress/done`. Priority: `low/medium/high` |
 | `app/Http/Controllers/PipelineController.php` | Resourceful + `reorderStages` |
-| `app/Http/Controllers/Settings/*Controller.php` | Pipeline settings, CustomField, Tag, Team, Profile |
+| `app/Http/Controllers/Settings/*` | Pipeline settings, CustomField, Tag, Team, Profile, Users |
 
 ### Backend — Authorization
 
 | File | Role |
 |---|---|
-| `app/Policies/ContactPolicy.php` | member = own records only; admin = all team records |
+| `app/Policies/ContactPolicy.php` | `sales_user` = own; `manager`/`admin` = all team |
 | `app/Policies/DealPolicy.php` | Same pattern as ContactPolicy |
 | `app/Policies/CompanyPolicy.php` | Same pattern |
-| `app/Policies/PipelinePolicy.php` | admin/super_admin only |
-| `database/seeders/RolesAndPermissionsSeeder.php` | Defines all roles + permissions via spatie |
+| `app/Policies/NotePolicy.php` | All roles create; `sales_user` = own; `manager`/`admin` = all |
+| `app/Policies/TaskPolicy.php` | All roles create/view; `sales_user` = own assigned; `manager`/`admin` = all |
+| `app/Policies/PipelinePolicy.php` | `manager` and `admin` only |
+| `database/seeders/RolesAndPermissionsSeeder.php` | Roles: `admin`, `manager`, `sales_user` + all permissions |
 
 ### Backend — Models
 
 | File | Role |
 |---|---|
-| `app/Models/Contact.php` | BelongsTo Company, User (owner). HasMany Activities, Deals. MorphMany Tags (taggable) |
-| `app/Models/Deal.php` | BelongsTo Pipeline, PipelineStage, Contact, Company, User. HasMany Activities |
-| `app/Models/Activity.php` | Polymorphic: belongs to Contact OR Company OR Deal |
-| `app/Models/Pipeline.php` | HasMany PipelineStages |
-| `app/Models/CustomField.php` | HasMany CustomFieldValues. Scoped to entity_type |
+| `app/Models/Contact.php` | BelongsTo Company, User(owner). HasMany Activities, Deals, Notes, Tasks. MorphMany Tags |
+| `app/Models/Deal.php` | BelongsTo Pipeline, PipelineStage, Contact, Company, User. HasMany Activities, Notes, Tasks |
+| `app/Models/Note.php` | Standalone + optional FKs to contact/company/deal. `title` string, `content` longText (HTML) |
+| `app/Models/Task.php` | `status` enum, `priority` enum. BelongsTo User(assigned_to). Optional FK to contact/deal |
+| `app/Models/Activity.php` | Three nullable FKs (contact_id, company_id, deal_id) — at least one required |
+| `app/Models/Pipeline.php` | HasMany PipelineStages. BelongsTo Team |
 | `app/Models/User.php` | HasRoles (spatie), BelongsTo Team |
 
 ### Frontend — Layout
 
 | File | Role |
 |---|---|
-| `resources/js/Layouts/AppLayout.vue` | Main shell: fixed dark sidebar + top bar + notification bell + user dropdown |
-| `resources/js/Layouts/Partials/SidebarNav.vue` | Nav links with active-state detection via `usePage().url` |
-| `resources/js/Layouts/Partials/NotificationBell.vue` | Unread count badge + dropdown of last 5 notifications |
-| `resources/js/Layouts/Partials/UserDropdown.vue` | Avatar, name, role, profile/settings/logout links |
+| `resources/js/Layouts/AppLayout.vue` | Dark sidebar (slate-800) + top bar + main slot |
+| `resources/js/Layouts/Partials/SidebarNav.vue` | Nav: Dashboard, Leads, Deals, Contacts, Organizations, **Notes**, **Tasks**, Call Logs |
+| `resources/js/Layouts/Partials/NotificationBell.vue` | Unread count badge + dropdown last 5 |
+| `resources/js/Layouts/Partials/UserDropdown.vue` | Avatar, name, role chip, profile/settings/logout |
 
 ### Frontend — Pages
 
 | File | Role |
 |---|---|
-| `resources/js/Pages/Dashboard/Index.vue` | KPI cards, revenue chart (vue-chartjs), deals-by-stage, recent contacts, today's activities |
-| `resources/js/Pages/Contacts/Index.vue` | Paginated table, lifecycle stage filter tabs, bulk actions, CSV import |
-| `resources/js/Pages/Contacts/Show.vue` | Contact detail: inline editing, tags, associated deals, activity timeline |
-| `resources/js/Pages/Deals/Board.vue` | Kanban board, drag & drop (vue-draggable-plus), deal cards, DealSlideOver |
-| `resources/js/Pages/Deals/List.vue` | Table view of deals, toggle to Board view |
-| `resources/js/Pages/Companies/Index.vue` | Company list with filters |
-| `resources/js/Pages/Companies/Show.vue` | Company detail with contacts, deals, activities |
-| `resources/js/Pages/Activities/Index.vue` | All activities: calendar + list view, filter by type |
-| `resources/js/Pages/Settings/Pipeline.vue` | Pipeline CRUD, stage reorder (drag), stage color + probability |
-| `resources/js/Pages/Settings/Team.vue` | Invite member, role management, remove member |
+| `resources/js/Pages/Dashboard/Index.vue` | KPI cards, revenue chart, deals-by-stage, recent contacts, today's tasks |
+| `resources/js/Pages/Contacts/Index.vue` | Paginated table, lifecycle tabs, bulk actions, CSV import |
+| `resources/js/Pages/Contacts/Show.vue` | Detail: inline edit, tags, deals, activity + notes + tasks tabs |
+| `resources/js/Pages/Deals/Board.vue` | Kanban, drag & drop (vue-draggable-plus), DealSlideOver |
+| `resources/js/Pages/Deals/List.vue` | Table view, toggle to Board |
+| `resources/js/Pages/Companies/Index.vue` | Company list with search + industry filter |
+| `resources/js/Pages/Companies/Show.vue` | Detail: contacts, deals, activities |
+| `resources/js/Pages/Activities/Index.vue` | List view, filter by type/status |
+| `resources/js/Pages/Notes/Index.vue` | **Card grid layout.** Each card: Title, content preview (2 lines), author avatar + name, relative timestamp (e.g. "1 month ago"). Top-right `···` menu per card. Filter/Sort bar at top |
+| `resources/js/Pages/Tasks/Index.vue` | **List view.** Columns: ☐ checkbox, Title, Status badge, Priority badge, Due Date, Assigned To (avatar + name), Last Modified. Filter bar: Priority select, Assigned To select, Status select, Due Date range |
+| `resources/js/Pages/Settings/Pipeline.vue` | Pipeline CRUD, stage reorder, color + probability |
+| `resources/js/Pages/Settings/Team.vue` | Member list with role dropdown (Admin / Manager / Sales User), Invite User button |
 | `resources/js/Pages/Settings/CustomFields.vue` | Custom field CRUD per entity type |
-| `resources/js/Pages/Settings/Profile.vue` | Avatar upload, name/email, password change |
+| `resources/js/Pages/Settings/Profile.vue` | Avatar upload, name/email, password |
 
-### Frontend — Reusable Components
+### Frontend — Components (Notes & Tasks specific)
 
 | File | Role |
 |---|---|
-| `resources/js/Components/UI/Modal.vue` | Backdrop + ESC close, size variants (sm/md/lg/xl) |
-| `resources/js/Components/UI/SlideOver.vue` | Right-side panel, animated slide-in, title prop |
-| `resources/js/Components/UI/Badge.vue` | Lifecycle stage and deal status colored badges |
-| `resources/js/Components/UI/Pagination.vue` | Wraps Inertia paginated link data |
-| `resources/js/Components/UI/EmptyState.vue` | Icon, title, description, optional action button |
-| `resources/js/Components/UI/ConfirmDialog.vue` | Confirm/cancel modal with callback |
-| `resources/js/Components/UI/AvatarInitials.vue` | Colored circle with initials from name string |
-| `resources/js/Components/UI/DatePicker.vue` | Flatpickr wrapper component |
-| `resources/js/Components/Contacts/CreateContactModal.vue` | Inertia form POST to `/app/contacts` |
-| `resources/js/Components/Activities/LogActivityModal.vue` | Reusable — used in Contact, Deal, Company show pages |
-| `resources/js/Components/Deals/DealCard.vue` | Card for Kanban board: name, company, amount, close date, owner |
-| `resources/js/Components/Deals/DealSlideOver.vue` | Right-panel deal detail: editable fields, Won/Lost buttons, timeline |
+| `resources/js/Components/UI/RichTextEditor.vue` | Tiptap v2 editor. Toolbar buttons (in order): H1, **T** (paragraph), **B**, *I*, BulletList, OrderedList, TaskList, AlignLeft, AlignCenter, AlignRight, TextColor, Image, Table, HorizontalRule, Link, Blockquote, Code, `···` (more). Scrollable toolbar on overflow |
+| `resources/js/Components/Notes/CreateNoteModal.vue` | Modal: Title* input + RichTextEditor for Content. Submit → POST `/app/notes` |
+| `resources/js/Components/Notes/EditNoteModal.vue` | Same layout as Create. Title pre-filled, content pre-filled. Submit → PATCH `/app/notes/{id}`. Has external-link icon in header (open full page) |
+| `resources/js/Components/Notes/NoteCard.vue` | Card component: white bg, shadow-sm, rounded-xl. Title bold, content preview 2-line clamp, footer: author avatar + name + timestamp. Top-right `···` dropdown: Edit, Delete |
+| `resources/js/Components/Tasks/CreateTaskModal.vue` | Title, Status select, Priority select, Due Date (flatpickr), Assigned To (user select) |
+| `resources/js/Components/Tasks/EditTaskModal.vue` | Same as create, pre-filled |
 
 ### Frontend — Composables
 
 | File | Role |
 |---|---|
-| `resources/js/Composables/useDebounce.js` | Debounces search inputs (300ms default) |
-| `resources/js/Composables/useToast.js` | Reads `flash` from Inertia shared props, shows toast |
-| `resources/js/Composables/useConfirm.js` | Programmatic confirm dialog helper |
+| `resources/js/Composables/useDebounce.js` | 300ms debounce for search inputs |
+| `resources/js/Composables/useToast.js` | Reads `$page.props.flash`, shows toast |
+| `resources/js/Composables/useConfirm.js` | Programmatic confirm dialog |
 
 ---
 
@@ -132,8 +135,7 @@
 
 ```bash
 # Backend
-composer install
-cp .env.example .env
+composer install && cp .env.example .env
 php artisan key:generate
 php artisan migrate --seed
 php artisan serve
@@ -142,14 +144,12 @@ php artisan serve
 npm install
 npm run dev
 
-# Queue worker (for emails, notifications)
+# Workers
 php artisan queue:work
+php artisan reverb:start   # real-time notifications
 
-# Tests (PHP)
+# Tests
 php artisan test
-
-# Tests (JS — when added)
-npm run test
 ```
 
 ---
@@ -164,20 +164,16 @@ test: short description
 docs: short description
 ```
 
-One commit per coherent change — not one giant commit per session.
-
 ---
 
 ## Docs structure
 
 ```
 .pi/
-  AGENT.md     — this file. Project context for AI agents and new developers
-  PLAN.md      — upcoming phases only (what is being built next)
-  SPEC.md      — stable contracts (routes, controller conventions, shared props shape)
+  AGENT.md     — project context (this file)
+  PLAN.md      — upcoming phases
+  SPEC.md      — stable API contracts
   ARCHIVE.md   — completed phases + decision rationale
-  WORKFLOW.md  — user workflow docs for all three roles
+  WORKFLOW.md  — role workflow docs (admin / manager / sales_user)
   feats/       — user-facing feature docs
 ```
-
-When a phase completes: move its section from PLAN.md into ARCHIVE.md, update SPEC.md if the API surface changed.

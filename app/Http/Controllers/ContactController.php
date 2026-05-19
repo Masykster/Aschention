@@ -18,7 +18,7 @@ class ContactController extends Controller
         $this->authorize('viewAny', Contact::class);
 
         $contacts = Contact::with(['company', 'owner'])
-            ->when(!auth()->user()->hasPermissionTo('contacts.view_all'), fn($q) => $q->where('owner_id', auth()->id()))
+            ->when(!auth()->user()->can('contacts.view_all'), fn($q) => $q->where('owner_id', auth()->id()))
             ->when($request->search, fn($q) => $q->where(fn($q) =>
                 $q->where('first_name', 'like', "%{$request->search}%")
                   ->orWhere('last_name', 'like', "%{$request->search}%")
@@ -48,7 +48,16 @@ class ContactController extends Controller
 
     public function store(StoreContactRequest $request)
     {
-        $contact = Contact::create($request->validated() + ['owner_id' => auth()->id()]);
+        $data = $request->validated();
+        $ownerId = $data['owner_id'] ?? auth()->id();
+        $contact = Contact::create(array_merge($data, ['owner_id' => $ownerId]));
+
+        if ($contact->owner_id && $contact->owner_id !== auth()->id()) {
+            $assignee = User::find($contact->owner_id);
+            if ($assignee) {
+                $assignee->notify(new \App\Notifications\RecordAssigned('contact', $contact->id, "{$contact->first_name} {$contact->last_name}", "/app/contacts/{$contact->id}", auth()->user()->name));
+            }
+        }
 
         return redirect()->route('app.contacts.show', $contact)->with('success', 'Contact created.');
     }
@@ -57,11 +66,12 @@ class ContactController extends Controller
     {
         $this->authorize('view', $contact);
 
-        $contact->load(['company', 'owner', 'activities.owner', 'deals.stage']);
+        $contact->load(['company', 'owner', 'activities.owner', 'deals.stage', 'notes.owner', 'tasks.assignedTo']);
 
         return Inertia::render('Contacts/Show', [
             'contact' => $contact,
             'companies' => Company::select('id', 'name')->get(),
+            'users' => User::select('id', 'name')->get(),
         ]);
     }
 
@@ -77,7 +87,16 @@ class ContactController extends Controller
 
     public function update(UpdateContactRequest $request, Contact $contact)
     {
-        $contact->update($request->validated());
+        $oldOwnerId = $contact->owner_id;
+        $data = $request->validated();
+        $contact->update($data);
+
+        if (isset($data['owner_id']) && $data['owner_id'] != $oldOwnerId && $data['owner_id'] !== auth()->id()) {
+            $assignee = User::find($data['owner_id']);
+            if ($assignee) {
+                $assignee->notify(new \App\Notifications\RecordAssigned('contact', $contact->id, "{$contact->first_name} {$contact->last_name}", "/app/contacts/{$contact->id}", auth()->user()->name));
+            }
+        }
 
         return back()->with('success', 'Contact updated.');
     }

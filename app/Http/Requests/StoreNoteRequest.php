@@ -1,0 +1,24 @@
+<?php
+
+namespace App\Http\Requests;
+
+use Illuminate\Foundation\Http\FormRequest;
+
+class StoreNoteRequest extends FormRequest
+{
+    public function authorize(): bool
+    {
+        return true;
+    }
+
+    public function rules(): array
+    {
+        return [
+            'title'      => 'required|string|max:255',
+            'content'    => 'nullable|string',
+            'contact_id' => 'nullable|exists:contacts,id',
+            'company_id' => 'nullable|exists:companies,id',
+            'deal_id'    => 'nullable|exists:deals,id',
+        ];
+    }
+}

@@ -29,11 +29,11 @@ function removeOption(i) {
 }
 
 function submit() {
-    createForm.post(route('app.custom-fields.store'), { onSuccess: () => createForm.reset('name', 'key') });
+    createForm.post(route('app.settings.custom-fields.store'), { onSuccess: () => createForm.reset('name', 'key') });
 }
 
 function destroy(id) {
-    if (confirm('Delete custom field?')) router.delete(route('app.custom-fields.destroy', id));
+    if (confirm('Delete custom field?')) router.delete(route('app.settings.custom-fields.destroy', id));
 }
 
 const grouped = () => {

@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Contact;
 use App\Models\Deal;
 use App\Models\Activity;
+use App\Models\Task;
 use App\Models\PipelineStage;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -78,6 +79,14 @@ class DashboardController extends Controller
             ->limit(5)
             ->get();
 
+        // Tasks due today
+        $tasksToday = Task::with(['assignedTo'])
+            ->whereDate('due_date', $now->toDateString())
+            ->whereIn('status', ['todo', 'backlog', 'in_progress'])
+            ->orderBy('due_date')
+            ->limit(5)
+            ->get();
+
         // Top deals
         $topDeals = Deal::with(['contact', 'stage'])
             ->where('status', 'open')
@@ -98,6 +107,7 @@ class DashboardController extends Controller
             'deals_by_stage' => $dealsByStage,
             'recent_contacts' => $recentContacts,
             'activities_today' => $activitiesToday,
+            'tasks_today' => $tasksToday,
             'top_deals' => $topDeals,
         ]);
     }

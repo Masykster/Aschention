@@ -4,13 +4,14 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use App\Models\Traits\HasTeamScope;
 
 class Activity extends Model
 {
-    use HasFactory;
+    use HasFactory, HasTeamScope;
 
     protected $fillable = [
-        'type', 'subject', 'body', 'due_date', 'completed_at',
+        'team_id', 'type', 'subject', 'body', 'due_date', 'completed_at',
         'contact_id', 'company_id', 'deal_id', 'owner_id'
     ];
 

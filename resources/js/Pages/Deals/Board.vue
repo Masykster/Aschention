@@ -37,7 +37,7 @@ function stageHeaderColor(stage) {
 }
 
 function changePipeline(id) {
-    router.get(route('app.pipelines.board', id));
+    router.get(route('app.deals.board', { pipeline_id: id }));
 }
 </script>
 

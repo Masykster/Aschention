@@ -1,9 +1,11 @@
 <script setup>
-import { ref } from 'vue';
-import { Link } from '@inertiajs/vue3';
+import { ref, onMounted, onUnmounted } from 'vue';
+import { Link, usePage, router } from '@inertiajs/vue3';
 import { useToast } from '@/Composables/useToast.js';
 import AvatarInitials from '@/Components/AvatarInitials.vue';
 import ApplicationLogo from '@/Components/ApplicationLogo.vue';
+import Dropdown from '@/Components/Dropdown.vue';
+import CommandPalette from '@/Components/CommandPalette.vue';
 import { 
   HomeIcon, 
   UsersIcon, 
@@ -14,10 +16,10 @@ import {
   Cog6ToothIcon,
   MagnifyingGlassIcon,
   BellIcon,
-  ArrowLeftOnRectangleIcon
+  ArrowLeftOnRectangleIcon,
+  DocumentTextIcon,
+  CheckCircleIcon
 } from '@heroicons/vue/24/outline';
-
-import { usePage } from '@inertiajs/vue3';
 
 const isSidebarOpen = ref(true);
 const page = usePage();
@@ -26,17 +28,65 @@ const hasPermission = (permission) => {
   return page.props.auth.user?.permissions?.includes(permission);
 };
 
+const formatRole = (role) => {
+  if (!role) return '';
+  const roles = {
+    'admin': 'Admin',
+    'manager': 'Manager',
+    'sales_user': 'Sales User'
+  };
+  return roles[role] || role;
+};
+
 const navigation = [
   { name: 'Dashboard', href: route('app.dashboard'), icon: HomeIcon, show: true },
   { name: 'Contacts', href: route('app.contacts.index'), icon: UsersIcon, show: true },
   { name: 'Companies', href: route('app.companies.index'), icon: BriefcaseIcon, show: true },
   { name: 'Deals', href: route('app.deals.index'), icon: CurrencyDollarIcon, show: true },
   { name: 'Activities', href: route('app.activities.index'), icon: CalendarIcon, show: true },
-  { name: 'Pipelines', href: route('app.pipelines.index'), icon: ChartBarIcon, show: hasPermission('settings.access') },
-  { name: 'Settings', href: route('app.teams.index'), icon: Cog6ToothIcon, show: hasPermission('settings.access') },
+  { name: 'Notes', href: route('app.notes.index'), icon: DocumentTextIcon, show: true },
+  { name: 'Tasks', href: route('app.tasks.index'), icon: CheckCircleIcon, show: true },
+  { name: 'Pipelines', href: route('app.settings.pipelines'), icon: ChartBarIcon, show: hasPermission('settings.access') },
+  { name: 'Settings', href: route('app.settings.team'), icon: Cog6ToothIcon, show: hasPermission('settings.access') },
 ];
 
 const { visible: toastVisible, message: toastMessage, type: toastType, dismiss: dismissToast } = useToast();
+
+const notifications = ref(page.props.notifications?.latest || []);
+const unreadCount = ref(page.props.notifications?.unread_count || 0);
+
+onMounted(() => {
+    if (page.props.auth.user) {
+        window.Echo.private(`App.Models.User.${page.props.auth.user.id}`)
+            .notification((notification) => {
+                unreadCount.value++;
+                notifications.value.unshift(notification);
+                
+                if (notifications.value.length > 5) {
+                    notifications.value.pop();
+                }
+
+                toastMessage.value = notification.message || 'You have a new notification';
+                toastType.value = 'success';
+                toastVisible.value = true;
+                setTimeout(() => toastVisible.value = false, 5000);
+            });
+    }
+});
+
+onUnmounted(() => {
+    if (page.props.auth.user) {
+        window.Echo.leave(`App.Models.User.${page.props.auth.user.id}`);
+    }
+});
+
+const markAsRead = () => {
+    if (unreadCount.value > 0) {
+        axios.post(route('app.notifications.read')).then(() => {
+            unreadCount.value = 0;
+        });
+    }
+};
 </script>
 
 <template>
@@ -67,7 +117,7 @@ const { visible: toastVisible, message: toastMessage, type: toastType, dismiss: 
           <AvatarInitials :name="$page.props.auth.user.name" size="sm" class="ring-2 ring-gray-700" />
           <div class="ml-3 flex-1 min-w-0">
             <p class="text-sm font-semibold text-white truncate">{{ $page.props.auth.user.name }}</p>
-            <p class="text-xs text-gray-400 capitalize truncate mt-0.5">{{ $page.props.auth.user.role }}</p>
+            <p class="text-xs text-gray-400 truncate mt-0.5">{{ formatRole($page.props.auth.user.role) }}</p>
           </div>
           <Link :href="route('logout')" method="post" as="button" class="ml-2 p-1.5 text-gray-400 hover:text-red-400 hover:bg-gray-700 rounded-lg transition-colors" title="Logout">
             <ArrowLeftOnRectangleIcon class="w-5 h-5" />
@@ -86,22 +136,43 @@ const { visible: toastVisible, message: toastMessage, type: toastType, dismiss: 
         </button>
         <div class="flex-1 px-4 flex justify-between">
           <div class="flex-1 flex">
-            <form class="w-full flex md:ml-0" action="#" method="GET">
+            <div class="w-full flex md:ml-0">
               <label for="search-field" class="sr-only">Search</label>
-              <div class="relative w-full text-gray-400 focus-within:text-gray-600">
-                <div class="absolute inset-y-0 left-0 flex items-center pointer-events-none">
-                  <MagnifyingGlassIcon class="h-5 w-5" aria-hidden="true" />
-                </div>
-                <input id="search-field" class="block w-full h-full pl-8 pr-3 py-2 border-transparent text-gray-900 placeholder-gray-500 focus:outline-none focus:placeholder-gray-400 focus:ring-0 focus:border-transparent sm:text-sm bg-transparent" placeholder="Search contacts, deals, companies..." type="search" name="search" />
+              <div class="relative w-full text-gray-400 focus-within:text-gray-600 flex items-center">
+                <button type="button" @click="$refs.commandPalette.open()" class="w-full flex items-center h-full pl-8 pr-3 border-transparent text-gray-500 hover:text-gray-700 focus:outline-none">
+                    <MagnifyingGlassIcon class="h-5 w-5 mr-3" aria-hidden="true" />
+                    <span class="text-sm text-gray-400">Search or jump to... (Cmd+K)</span>
+                </button>
               </div>
-            </form>
+            </div>
           </div>
           <div class="ml-4 flex items-center md:ml-6">
-            <button type="button" class="relative bg-gray-50 p-2 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500">
-              <span class="sr-only">View notifications</span>
-              <BellIcon class="h-5 w-5" aria-hidden="true" />
-              <span v-if="$page.props.notifications?.unread_count" class="absolute top-0 right-0 inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-bold text-white bg-red-500 rounded-full border-2 border-white">{{ $page.props.notifications.unread_count }}</span>
-            </button>
+            <Dropdown align="right" width="80" @click="markAsRead">
+              <template #trigger>
+                <button type="button" class="relative bg-gray-50 p-2 rounded-full text-gray-400 hover:text-gray-600 hover:bg-gray-100 transition-colors focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-orange-500">
+                  <span class="sr-only">View notifications</span>
+                  <BellIcon class="h-5 w-5" aria-hidden="true" />
+                  <span v-if="unreadCount > 0" class="absolute top-0 right-0 inline-flex items-center justify-center px-1.5 py-0.5 text-xs font-bold text-white bg-red-500 rounded-full border-2 border-white">{{ unreadCount }}</span>
+                </button>
+              </template>
+              <template #content>
+                <div class="w-80 max-h-96 overflow-y-auto bg-white rounded-lg shadow-xl border border-gray-100">
+                  <div class="px-4 py-3 font-semibold text-gray-800 border-b border-gray-100 sticky top-0 bg-white">
+                    Notifications
+                  </div>
+                  <div v-if="notifications.length === 0" class="px-4 py-6 text-sm text-gray-500 text-center">
+                    No new notifications.
+                  </div>
+                  <div v-else class="divide-y divide-gray-100">
+                    <Link v-for="notif in notifications" :key="notif.id" :href="notif.data?.url || '#'" class="block px-4 py-3 hover:bg-gray-50 transition-colors">
+                      <div class="text-sm text-gray-800 font-medium">{{ notif.data?.title || 'Notification' }}</div>
+                      <div class="text-xs text-gray-500 mt-1 line-clamp-2">{{ notif.data?.message || 'You have a new update.' }}</div>
+                      <div class="text-xs text-gray-400 mt-2">{{ notif.created_at || 'Just now' }}</div>
+                    </Link>
+                  </div>
+                </div>
+              </template>
+            </Dropdown>
           </div>
         </div>
       </div>
@@ -135,5 +206,6 @@ const { visible: toastVisible, message: toastMessage, type: toastType, dismiss: 
         </div>
       </div>
     </Transition>
+    <CommandPalette ref="commandPalette" />
   </div>
 </template>

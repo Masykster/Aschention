@@ -28,8 +28,11 @@ const props = defineProps({
   deals_by_stage: Array,
   recent_contacts: Array,
   activities_today: Array,
+  tasks_today: Array,
   top_deals: Array,
 });
+
+defineOptions({ layout: AppLayout });
 
 const fmt = (n) => Number(n || 0).toLocaleString('en-US', { maximumFractionDigits: 0 });
 
@@ -64,7 +67,8 @@ const completeActivity = (id) => {
 
 <template>
   <Head title="Dashboard" />
-  <AppLayout>
+  
+  <div>
     <div class="mb-8">
       <h1 class="text-2xl font-semibold text-gray-900">Dashboard</h1>
       <p class="text-sm text-gray-500 mt-1">Here's what's happening with your business today.</p>
@@ -214,6 +218,28 @@ const completeActivity = (id) => {
           <li v-if="activities_today.length === 0" class="p-8 text-center text-gray-500 text-sm">No activities due today 🎉</li>
         </ul>
       </div>
+
+      <div class="bg-white overflow-hidden shadow-sm border border-gray-100 rounded-xl">
+        <div class="px-6 py-5 border-b border-gray-100 flex justify-between items-center bg-gray-50/50">
+          <h3 class="text-base font-semibold text-gray-900">Today's Tasks</h3>
+          <Link :href="route('app.tasks.index')" class="text-sm font-medium text-orange-600 hover:text-orange-700 transition-colors">View all</Link>
+        </div>
+        <ul role="list" class="divide-y divide-gray-100">
+          <li v-for="task in tasks_today" :key="task.id" class="p-5 hover:bg-gray-50 transition-colors">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center space-x-4 min-w-0 flex-1">
+                <Badge variant="task_priority" :value="task.priority" />
+                <Badge variant="task_status" :value="task.status" />
+                <div class="min-w-0">
+                  <p class="text-sm font-medium text-gray-900 truncate">{{ task.title }}</p>
+                  <p v-if="task.assigned_to" class="text-xs text-gray-500 mt-0.5">Assigned to: {{ task.assigned_to.name }}</p>
+                </div>
+              </div>
+            </div>
+          </li>
+          <li v-if="tasks_today.length === 0" class="p-8 text-center text-gray-500 text-sm">No tasks due today 🎉</li>
+        </ul>
+      </div>
     </div>
 
     <div class="mt-6 mb-8">
@@ -242,5 +268,5 @@ const completeActivity = (id) => {
         </ul>
       </div>
     </div>
-  </AppLayout>
+  </div>
 </template>

@@ -16,13 +16,13 @@ const passwordForm = useForm({
 });
 
 function updateProfile() {
-    profileForm.patch(route('profile.update'), {
+    profileForm.patch(route('app.settings.profile.update'), {
         preserveScroll: true,
     });
 }
 
 function updatePassword() {
-    passwordForm.put(route('password.update'), {
+    passwordForm.put(route('app.settings.password'), {
         preserveScroll: true,
         onSuccess: () => passwordForm.reset(),
     });

@@ -15,6 +15,28 @@ const props = defineProps({
     owners: { type: Array, default: () => [] },
 });
 
+const fileInput = ref(null);
+const isImporting = ref(false);
+
+const handleImport = (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    isImporting.value = true;
+    router.post(route('app.contacts.import'), { file: file }, {
+        preserveScroll: true,
+        forceFormData: true,
+        onSuccess: () => {
+            fileInput.value.value = '';
+            isImporting.value = false;
+        },
+        onError: () => {
+            fileInput.value.value = '';
+            isImporting.value = false;
+        }
+    });
+};
+
 const search = ref(props.filters?.search ?? '');
 const stage = ref(props.filters?.stage ?? '');
 const ownerId = ref(props.filters?.owner_id ?? '');
@@ -60,9 +82,20 @@ function destroy(id) {
                 <h1 class="text-2xl font-semibold text-gray-900">Contacts</h1>
                 <p class="text-sm text-gray-500 mt-1">{{ contacts.total }} total contacts</p>
             </div>
-            <Link :href="route('app.contacts.create')" class="inline-flex items-center px-4 py-2.5 bg-orange-600 text-white text-sm font-semibold rounded-lg shadow-sm hover:bg-orange-700 hover:shadow transition-all duration-200">
-                + New Contact
-            </Link>
+            <div class="flex gap-3">
+                <a :href="route('app.contacts.export')" class="inline-flex items-center px-4 py-2.5 bg-white border border-gray-200 text-gray-700 text-sm font-semibold rounded-lg shadow-sm hover:bg-gray-50 transition-all duration-200">
+                    Export
+                </a>
+                
+                <button @click="() => fileInput.click()" :disabled="isImporting" class="inline-flex items-center px-4 py-2.5 bg-white border border-gray-200 text-gray-700 text-sm font-semibold rounded-lg shadow-sm hover:bg-gray-50 transition-all duration-200 disabled:opacity-50">
+                    {{ isImporting ? 'Importing...' : 'Import' }}
+                </button>
+                <input type="file" ref="fileInput" class="hidden" accept=".csv,.txt" @change="handleImport" />
+
+                <Link :href="route('app.contacts.create')" class="inline-flex items-center px-4 py-2.5 bg-orange-600 text-white text-sm font-semibold rounded-lg shadow-sm hover:bg-orange-700 hover:shadow transition-all duration-200">
+                    + New Contact
+                </Link>
+            </div>
         </div>
 
         <div class="flex flex-wrap gap-2 mb-6">

@@ -14,7 +14,7 @@ const addingStage = ref(null);
 const deletingPipeline = ref(null);
 
 function createPipeline() {
-    createForm.post(route('app.pipelines.store'), {
+    createForm.post(route('app.settings.pipelines.store'), {
         preserveScroll: true,
         onSuccess: () => createForm.reset(),
     });
@@ -22,7 +22,7 @@ function createPipeline() {
 
 function deletePipeline() {
     if (!deletingPipeline.value) return;
-    router.delete(route('app.pipelines.destroy', deletingPipeline.value), {
+    router.delete(route('app.settings.pipelines.destroy', deletingPipeline.value), {
         preserveScroll: true,
         onSuccess: () => { deletingPipeline.value = null; },
     });
@@ -33,7 +33,7 @@ function addStage(pipelineId) {
         ...data,
         pipeline_id: pipelineId,
         order: (props.pipelines.find(p => p.id === pipelineId)?.stages?.length || 0) + 1,
-    })).post(route('app.pipeline-stages.store'), {
+    })).post(route('app.settings.pipelines.stages.store', pipelineId), {
         preserveScroll: true,
         onSuccess: () => {
             stageForm.reset();
@@ -44,12 +44,12 @@ function addStage(pipelineId) {
 
 function deleteStage(stageId) {
     if (confirm('Delete stage?')) {
-        router.delete(route('app.pipeline-stages.destroy', stageId), { preserveScroll: true });
+        router.delete(route('app.settings.pipelines.stages.destroy', stageId), { preserveScroll: true });
     }
 }
 
 function moveStage(pipelineId, stageId, direction) {
-    router.patch(route('app.pipeline-stages.reorder', stageId), { direction }, { preserveScroll: true });
+    router.patch(route('app.settings.pipelines.stages.reorder', stageId), { direction }, { preserveScroll: true });
 }
 </script>
 
@@ -63,8 +63,8 @@ function moveStage(pipelineId, stageId, direction) {
             <div class="bg-white shadow rounded-lg p-6">
                 <h2 class="text-lg font-medium text-gray-900 mb-4">New Pipeline</h2>
                 <form @submit.prevent="createPipeline" class="flex gap-3">
-                    <input v-model="createForm.name" required placeholder="Pipeline name" class="flex-1 border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-primary focus:border-primary" />
-                    <button type="submit" :disabled="createForm.processing" class="bg-primary text-white px-5 py-2 rounded-md text-sm font-medium hover:bg-orange-600 disabled:opacity-50 transition-colors">
+                    <input v-model="createForm.name" required placeholder="Pipeline name" class="flex-1 border border-gray-300 rounded-md px-3 py-2 text-sm focus:ring-orange-500 focus:border-orange-500" />
+                    <button type="submit" :disabled="createForm.processing" class="bg-orange-600 text-white px-5 py-2 rounded-md text-sm font-medium hover:bg-orange-700 disabled:opacity-50 transition-colors">
                         Create
                     </button>
                 </form>
@@ -75,10 +75,10 @@ function moveStage(pipelineId, stageId, direction) {
                 <div class="flex items-center justify-between mb-4">
                     <div class="flex items-center gap-3">
                         <h2 class="text-lg font-medium text-gray-900">{{ pipeline.name }}</h2>
-                        <span v-if="pipeline.is_default" class="text-xs bg-primary/10 text-primary px-2 py-0.5 rounded-full font-medium">Default</span>
+                        <span v-if="pipeline.is_default" class="text-xs bg-orange-100 text-orange-700 px-2 py-0.5 rounded-full font-medium">Default</span>
                     </div>
                     <div class="flex gap-2">
-                        <button @click="addingStage = addingStage === pipeline.id ? null : pipeline.id" class="text-xs text-primary hover:underline">
+                        <button @click="addingStage = addingStage === pipeline.id ? null : pipeline.id" class="text-xs text-orange-600 hover:underline">
                             {{ addingStage === pipeline.id ? 'Cancel' : '+ Add Stage' }}
                         </button>
                         <button @click="deletingPipeline = pipeline.id" class="text-xs text-red-500 hover:underline">Delete</button>
@@ -90,17 +90,17 @@ function moveStage(pipelineId, stageId, direction) {
                     <form @submit.prevent="addStage(pipeline.id)" class="flex flex-wrap gap-3 items-end">
                         <div class="flex-1 min-w-32">
                             <label class="text-xs text-gray-500">Name</label>
-                            <input v-model="stageForm.name" required placeholder="e.g. Qualified" class="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm focus:ring-primary focus:border-primary" />
+                            <input v-model="stageForm.name" required placeholder="e.g. Qualified" class="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm focus:ring-orange-500 focus:border-orange-500" />
                         </div>
                         <div class="w-24">
                             <label class="text-xs text-gray-500">Probability %</label>
-                            <input v-model="stageForm.probability" type="number" min="0" max="100" class="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm focus:ring-primary focus:border-primary" />
+                            <input v-model="stageForm.probability" type="number" min="0" max="100" class="w-full border border-gray-300 rounded-md px-3 py-1.5 text-sm focus:ring-orange-500 focus:border-orange-500" />
                         </div>
                         <div class="w-16">
                             <label class="text-xs text-gray-500">Color</label>
                             <input v-model="stageForm.color" type="color" class="h-8 w-full border border-gray-300 rounded-md cursor-pointer" />
                         </div>
-                        <button type="submit" :disabled="stageForm.processing" class="bg-primary text-white px-4 py-1.5 rounded-md text-sm font-medium hover:bg-orange-600 disabled:opacity-50 transition-colors">
+                        <button type="submit" :disabled="stageForm.processing" class="bg-orange-600 text-white px-4 py-1.5 rounded-md text-sm font-medium hover:bg-orange-700 disabled:opacity-50 transition-colors">
                             Add
                         </button>
                     </form>

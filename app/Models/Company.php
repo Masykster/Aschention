@@ -5,13 +5,14 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use App\Models\Traits\HasTeamScope;
 
 class Company extends Model
 {
-    use HasFactory, SoftDeletes;
+    use HasFactory, SoftDeletes, HasTeamScope;
 
     protected $fillable = [
-        'name', 'domain', 'industry', 'phone', 'country', 'city',
+        'team_id', 'name', 'domain', 'industry', 'phone', 'country', 'city',
         'employee_count', 'annual_revenue', 'description', 'owner_id'
     ];
 

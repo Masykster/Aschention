@@ -22,15 +22,9 @@ class HandleInertiaRequests extends Middleware
         return parent::version($request);
     }
 
-    /**
-     * Define the props that are shared by default.
-     *
-     * @return array<string, mixed>
-     */
     public function share(Request $request): array
     {
-        return [
-            ...parent::share($request),
+        return array_merge(parent::share($request), [
             'auth' => [
                 'user' => $request->user() ? [
                     'id'          => $request->user()->id,
@@ -38,7 +32,6 @@ class HandleInertiaRequests extends Middleware
                     'email'       => $request->user()->email,
                     'avatar'      => $request->user()->avatar_url ?? null,
                     'role'        => $request->user()->roles->first()?->name,
-                    'roles'       => $request->user()->getRoleNames(),
                     'permissions' => $request->user()->getAllPermissions()->pluck('name'),
                     'team'        => [
                         'id'   => $request->user()->team_id ?? null,
@@ -50,10 +43,20 @@ class HandleInertiaRequests extends Middleware
                 'success' => $request->session()->get('success'),
                 'error'   => $request->session()->get('error'),
             ],
-            'notifications' => [
-                'unread_count' => 0,
-                'latest' => [],
-            ],
-        ];
+            'notifications' => $request->user() ? [
+                'unread_count' => $request->user()->unreadNotifications()->count(),
+                'latest'       => $request->user()
+                    ->unreadNotifications()
+                    ->latest()
+                    ->take(5)
+                    ->get()
+                    ->map(fn ($n) => [
+                        'id'         => $n->id,
+                        'type'       => $n->type,
+                        'data'       => $n->data,
+                        'created_at' => $n->created_at->diffForHumans(),
+                    ]),
+            ] : ['unread_count' => 0, 'latest' => []],
+        ]);
     }
 }
