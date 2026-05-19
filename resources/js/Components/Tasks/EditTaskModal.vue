@@ -58,7 +58,7 @@ const close = () => {
     <div class="p-6">
       <div class="flex justify-between items-center mb-5">
         <div class="flex items-center space-x-2">
-          <h2 class="text-lg font-semibold text-gray-900">Edit Task</h2>
+          <h2 class="text-lg font-semibold text-orange-600">Edit Task</h2>
         </div>
         <button @click="close" class="text-gray-400 hover:text-gray-500 transition-colors">
           <svg class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
